@@ -270,9 +270,9 @@ dc-essential   =  "Always" / "OnApply"
 dc-txt-conflict-mode =  "None" / "All" / "Prefix"
                 ; default is "None"
 
-dc-conflict-prefix =  1*(%x21-7E)
+dc-conflict-prefix =  1*( %x21-24 / %x26-7E )
                 ; non-empty printable ASCII (U+0021..U+007E);
-                ; no variable expressions permitted
+                ; no "%", as no variable expressions permitted
 
 ; -- property value field --
 
@@ -821,7 +821,7 @@ The `"templateSpecVersion"` property (see <<template-definition>>) identifies th
 Each template record is an entry that contains a type and several
 other values depending on the type.
 
-Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied. A literal `"%"` is written as `"%%"` (see <<variables>>).
+Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied. In `"data"` and `"spfRules"`, a literal `"%"` is written as `"%%"` (see <<variables>>).
 
 
 Each record MUST contain the following elements unless otherwise specified.
@@ -3030,6 +3030,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
 - Defined `"%%"` as an escape for a literal `"%"` in template fields.
+- Disallowed `"%"` in `"txtConflictMatchingPrefix"`, which is not subject to variable substitution.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
