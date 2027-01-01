@@ -2133,7 +2133,7 @@ To minimize delays caused by DNS resolver caching, it is RECOMMENDED that the Se
 ==== Variable Syntax
 Variable expressions are the parameterized parts of a Domain Connect Template. Each expression contains one variable specifier (which can be either a named variable or a special variable `"@"`) that is replaced with a value during template application.
 
-Variable expressions MUST conform to `"variable-expression"` syntax (see <<terminology>>).
+Variable expressions MUST conform to `"variable-expression"` syntax (see <<terminology>>). Variable names are case-sensitive.
 
 [[special-variables]]
 ==== Special and Built-In Variables
@@ -2149,7 +2149,7 @@ For example, with the query string "domain=example.com&host=", `"%fqdn%"` in a t
 The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute. In the other fields defined in this document, `"@"` is not a variable and is left as is.
 For some record types, like `"A"` or `"AAAA"` usage of `"@"` in pointsTo would not render a valid IP address, therefore MUST NOT be used. Likewise in `"NS"` record types it would render a circular delegation therefore MUST NOT be used.
 
-Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>). These names are reserved for protocol use.
+Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>), compared case-insensitively. These names are reserved for protocol use.
 
 [[variable-substitution]]
 === Variable substitution
@@ -2189,7 +2189,7 @@ After variable substitution, each template record's `"host"` or `"name"` field v
 
 ==== Processing
 
-If the rendered template field value is `"@"` or empty, it resolves to the root of the applied scope — equivalent to the fully qualified `"[host.]domain."`.
+If the template field value is `"@"`, or the rendered value is empty, it resolves to the root of the applied scope — equivalent to the fully qualified `"[host.]domain."`. If the rendered value is `"@"` as the result of a variable value, the DNS Provider MUST reject template application.
 
 If the rendered template field value ends with a `"."` (trailing dot), it is treated as an absolute DNS name and used as-is, without further qualification.
 
@@ -3063,6 +3063,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified when `"txtConflictMatchingMode"` and `"txtConflictMatchingPrefix"` are required, and allowed spaces in the prefix.
 - Clarified that `"data"` is ignored on record types that do not use it, and that non-conforming template property and record field names make a template invalid.
 - Clarified parsing of TXT `"data"`, splitting of long strings, prefix matching on multi-string TXT records, and that `"@"` is not a variable in `"data"`.
+- Clarified the case sensitivity of variable names.
+- Clarified that `"@"` as a variable value is not allowed in `"host"` and `"name"`.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
