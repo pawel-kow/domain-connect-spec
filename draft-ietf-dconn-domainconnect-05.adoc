@@ -1169,7 +1169,7 @@ The two categories MUST NOT collide. A protocol-level field name, being valid fo
 
 An implementation MUST ignore any record field it does not recognize, and MUST ignore any recognized field that is not defined for the record's type. The mere presence of such a field MUST NOT cause the record or the template to be rejected.
 
-The `"crit"` record field (see <<record-crit>>) overrides this default for the fields it lists: if an implementation does not understand and cannot process one or more of those fields, it MUST reject the template and MUST NOT apply it. Rejection applies to the template as a whole, not only to the record carrying the `"crit"` field, because a partially applied template would leave the service configured incorrectly. A listed name that does not correspond to a field present in the record is by definition understood.
+The `"crit"` record field (see <<record-crit>>) overrides this default for the fields it lists: if an implementation does not understand and cannot process one or more of those fields, it MUST reject the template and MUST NOT apply it. Rejection applies to the template as a whole, not only to the record carrying the `"crit"` field, because a partially applied template would leave the service configured incorrectly. For the same reason, the check covers every record of the template, including records excluded by group filtering (see <<group-filtering>>). A listed name that does not correspond to a field present in the record is by definition understood.
 
 An example of vendor-specific record fields and a record-level `"crit"` field is given in <<example-vendor-extensions>>.
 
@@ -2314,9 +2314,9 @@ Before variable substitution and any further processing, the DNS Provider MUST d
 . A record with a `"groupId"` field is active if and only if its `"groupId"` value appears in the list supplied as the `"groupId"` apply parameter. Matching is case-sensitive and exact.
 . If no `"groupId"` parameter is supplied in the apply request, all records are active irrespective of whether they carry a `"groupId"`.
 
-Only active records MUST be subject to variable substitution, conflict detection, and zone write operations.  Inactive records MUST be excluded from all template processing steps and MUST NOT be written to the zone.
+Only active records MUST be subject to variable substitution, conflict detection, and zone write operations.  Apart from the `"crit"` check (see <<template-record-extensibility>>), inactive records MUST be excluded from all template processing steps and MUST NOT be written to the zone.
 
-If the `"groupId"` parameter is supplied but no record in the template carries a `"groupId"` that matches any of the specified identifiers (i.e., the active record set consists solely of ungrouped records or is empty), the DNS Provider MUST return an error and MUST NOT make any changes to the zone.
+If the `"groupId"` parameter is supplied but no record in the template carries a `"groupId"` that matches any of the specified identifiers (i.e., the active record set consists solely of ungrouped records or is empty), the DNS Provider MUST return an error and MUST NOT make any changes to the zone. If at least one identifier matches, the DNS Provider MUST ignore the identifiers that match no record.
 
 ==== Group Filtering and Template State
 
@@ -3018,6 +3018,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified the TTL of identical records and their handling when a template is re-applied.
 - Exempted RRSIG, NSEC and KEY records from the CNAME conflict rule.
 - Defined the owner name of SRV records and clarified that conflict detection compares owner names.
+- Clarified that the record-level `"crit"` field is checked on all records, including those excluded by group filtering.
+- Clarified that unknown `"groupId"` values are ignored when at least one value matches.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
