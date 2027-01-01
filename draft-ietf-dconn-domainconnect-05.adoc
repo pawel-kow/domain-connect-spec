@@ -259,8 +259,8 @@ dc-essential   =  "Always" / "OnApply"
 dc-txt-conflict-mode =  "None" / "All" / "Prefix"
                 ; default is "None"
 
-dc-conflict-prefix =  1*(%x21-7E)
-                ; non-empty printable ASCII (U+0021..U+007E);
+dc-conflict-prefix =  1*(%x20-7E)
+                ; non-empty printable ASCII (U+0020..U+007E);
                 ; no variable expressions permitted
 
 ; -- property value field --
@@ -993,7 +993,7 @@ For a Generic Record Type, this field contains the canonical presentation format
 JSON key::: `"txtConflictMatchingMode"`
 Type::: `"String"`
 
-Describes how conflicts on the TXT record are detected. Possible values are
+(OPTIONAL) Describes how conflicts on the TXT record are detected. Possible values are
 None, All, or Prefix. <<conflict-detection, See below>>. +
 
 The value MUST conform to the `dc-txt-conflict-mode` syntax (see <<terminology>>). +
@@ -1009,7 +1009,7 @@ If omitted, the value MUST be assumed to be `"None"`.
 JSON key::: `"txtConflictMatchingPrefix"`
 Type::: `"String"`
 
-The prefix to detect conflicts when txtConflict-MatchingMode is `"Prefix"`. <<conflict-detection, See below>>. +
+(REQUIRED when `"txtConflictMatchingMode"` is `"Prefix"`) The prefix to detect conflicts. <<conflict-detection, See below>>. +
 
 The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>).
 --
@@ -1145,7 +1145,7 @@ The following table lists the fields that are defined for each record type by th
 
 [cols=",",options="header",title="Fields per record type"]
 |=======================================================================
-|Type|Required fields
+|Type|Defined fields
 
 |`"A"`|`"host"`, `"pointsTo"`, `"ttl"`
 
@@ -3060,6 +3060,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 - Clarified the permitted content of `"spfRules"` and its validation after variable substitution.
 - Specified in <<spf-record-merging,format=title>> how SPF terms are compared and merged, when merging is not possible, and how the rules of the existing record and user changes are treated. The most restrictive qualifier now wins between templates, and the existing record wins over templates.
+- Clarified when `"txtConflictMatchingMode"` and `"txtConflictMatchingPrefix"` are required, and allowed spaces in the prefix.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
