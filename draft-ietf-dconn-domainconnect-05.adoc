@@ -279,7 +279,8 @@ dc-rdata-escape =  "\" ( 3DIGIT / %x21-7E )
 ; -- host / name / pointsTo / target fields --
 
 dc-dns-name     =  ( "*" / dc-dns-label ) *( "." dc-dns-label ) [ "." ]
-                 ; resolved DNS name in a record field
+                 ; DNS name; used for resolved record fields
+                 ; and the host parameter
 
 dc-dns-label    =  u-label / 1*63( ALPHA / DIGIT / "-" / "_" )
                  ; MUST NOT start or end with "-";
@@ -1824,7 +1825,7 @@ Request Parameter::: `"host"`
 
 (OPTIONAL) The host name of the Sub Domain within the zone identified by `"domain"`. +
 
-When present, the value MUST be a single name conforming to `domain-name` (see <<terminology>>) or an empty string.
+When present, the value MUST be a single name conforming to `dc-dns-name` (see <<terminology>>), without a `"*"` label or a trailing `"."`, or an empty string.
 --
 
 [newline=true]
@@ -3019,7 +3020,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
-- Added `dc-dns-name` to <<terminology,format=title>> for names in template records, allowing underscores and wildcards.
+- Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
 - Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 
 [toc=exclude,numbered=false]
