@@ -321,10 +321,8 @@ dc-uint16-value =  %x30-39 *4DIGIT
 dc-srv-protocol =  "_tcp" / "_udp" / "_sctp" / "_dccp"
                 ; underscore-prefixed transport per RFC 2782
 
-dc-srv-service  =  "_" *( DIGIT [ "-" ] ) ALPHA
-                   *( [ "-" ] ( ALPHA / DIGIT ) )
-                ; underscore-prefixed service name per RFC 6335,
-                ; but max 63 octets total
+dc-srv-service  =  "_" service-name
+                ; underscore-prefixed service name per RFC 6335
 ----
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
@@ -1091,6 +1089,8 @@ Type::: `"String"`
 The symbolic service name for the SRV record. +
 
 The value MUST conform to the `dc-srv-service` syntax (see <<terminology>>).
+
+Note: There are known usages of SRV records with service names longer than the 15 characters allowed by <<RFC6335>>, and templates containing them. Implementations MAY therefore relax this limit up to the maximum length of a DNS label (63 octets, including the underscore).
 --
 
 [newline=true]
@@ -3022,7 +3022,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
-- Aligned `dc-srv-service` with the service name syntax of <<RFC6335>>, except for its length limit.
+- Aligned `dc-srv-service` with the service name syntax of <<RFC6335>>, with a note on longer names in use.
 - Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
 - Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 
