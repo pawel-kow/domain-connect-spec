@@ -1107,9 +1107,9 @@ JSON key::: `"spfRules"`
 Type::: `"String"`
 
 These are desired rules for the SPF TXT record. These rules SHOULD be merged with other SPFM records into final SPF TXT record. See <<spf-record-merging>>.
-The value MUST contain only mechanism and modifier terms as defined in <<RFC7208>> Section 5,
-excluding the version prefix (`"v=spf1"`) and the terminating `"all"` qualifier.
-The DNS Provider MUST validate the syntax before merging.
+After variable substitution, the value MUST consist of one or more mechanism and modifier terms as defined in <<RFC7208>> Sections 5 and 6,
+excluding the version prefix (`"v=spf1"`), any `"all"` term and the `"redirect="` modifier. It MUST NOT contain more than one `"exp="` modifier. Unknown modifiers are allowed.
+The DNS Provider MUST validate the resolved value before merging and MUST reject template application if it is not valid.
 --
 
 [newline=true]
@@ -2231,7 +2231,7 @@ bar.example.com.        1800 IN A 192.0.2.1
 
 The challenge with SPF <<RFC7208, RFC 7208>> records and Domain Connect is that an individual service might recommend an SPF record. If only one service were active, this would be accurate. But with several services together only the DNS Provider is able to determine the valid shape of a SPF TXT record.
 
-One solution to this problem is to merge all related records. At the highest level, this means taking everything between the `"v=spf1"` and the `"all"` from each of the records and merging them together, terminating with a hard-coded modifier on `"all"` at the end.  For an SPF record to fulfill its purpose of protection against malicious email delivery, it is RECOMMENDED to use a fixed modifier `"~"` advising lower rating of the messages from other sources not specified in SPF, however DNS Provider MAY set this modifier at their own discretion and according to the current best practice. 
+One solution to this problem is to merge all related records. At the highest level, this means taking everything between the `"v=spf1"` and the `"all"` from each of the records and merging them together, terminating with a single `"all"` term at the end. The DNS Provider SHOULD keep the `"all"` term of the existing SPF TXT record. If there is none, for an SPF record to fulfill its purpose of protection against malicious email delivery, it is RECOMMENDED to use the modifier `"~"` advising lower rating of the messages from other sources not specified in SPF, however DNS Provider MAY set this modifier at their own discretion and according to the current best practice. 
 
 ----
 @ TXT v=spf1 include:spf.mailer1.example include:_spf.newsletter.exam
@@ -2251,15 +2251,21 @@ There are advantages and disadvantages to both approaches.  SPF records have a l
 The implementation would be left to the DNS Provider, but to facilitate this SPF records SHOULD NOT be included in templates.  Instead, a Computed Record Type (see <<terminology>>) is introduced in the template called `"SPFM"`. This has the following attribute:
 
 `"spfRules"`::
-Determines the desired rules, basically everything but leading "v=spf1" and trailing `"all"` rule -  see: <<template-record, SPF Rules>>
+Determines the desired rules -  see: <<template-record, SPF Rules>>
 
-When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record. In case several sources specify the same rule with a different policy DNS Provider SHOULD apply the least restrictive one as a result. `"soft failure"` SHOULD be preferred over `"hard failure"`, `"neutral"` SHOULD be preferred over `"soft failure"`.
+When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record. If no rules are left after a template is removed, the DNS Provider MUST remove the SPF TXT record, unless it existed before the templates were applied.
 
-DNS Provider SHOULD also allow the end user to modify the SPF record after merging.
+Rules of the existing SPF TXT record that were merged in from a template count as rules of that template. All other rules, including those added or changed by the user, are the record's own. A DNS Provider not maintaining applied template state treats all rules of the existing record as the record's own. The rules are merged as follows:
+
+* Two terms specify the same rule if they are equal apart from the qualifier, compared case-insensitively except for macro letters. A missing qualifier is equivalent to `"+"`. The same rule is included only once.
+* The record's own rules MUST be retained, also when a template contributing the same rule is removed, and MUST take precedence, including the qualifier, over the same rule from a template. They MUST be placed before the template rules, in their existing order, and SHOULD keep their text.
+* If several templates specify the same rule with different qualifiers, the most restrictive one SHOULD be applied, in the order `"-"`, `"~"`, `"?"`, `"+"`.
+
+DNS Provider SHOULD also allow the end user to modify the SPF record after merging. The next recalculation does not restore the record's own rules deleted by the user, but merges in again the rules of templates that are still applied.
 
 Due to merging step in between, the resulting SPF TXT records are considered non-essential. That means the user may decide to override the final calculated value or remove the whole SPF record. This action MUST NOT lead to removal of any related templates in conflict detection and template integrity routines if implemented by the DNS Provider.
 
-If the existing TXT record makes the merging operation not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX.
+Merging is not possible if there is more than one SPF TXT record on the host, if the existing one contains a `"redirect="` modifier or an invalid term, or if the existing or the merged one contains more than one `"exp="` modifier. A missing `"all"` term, or one that is not the last term, does not prevent merging. If merging is not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX or abort the operation.
 
 Service Providers MUST NOT check content of TXT SPF record for an exact match, as it might be strongly influenced by the DNS Provider merging strategy and user actions.
 
@@ -2357,7 +2363,7 @@ This processing is only REQUIRED for DNS Providers that maintain applied templat
 
 A template record is considered essential when it MUST be present and remain consistent with the applied template for the entire lifetime of the service. The essential property of a template record controls this behavior and MUST be set to `"Always"` (the default) for such records.
 
-A DNS Provider that maintains applied template state MUST treat an attempt of removal or modification of such an essential record as a conflict indicator, and MUST require the full template to be removed or abort.
+A DNS Provider that maintains applied template state MUST treat an attempt of removal or modification of such an essential record, other than by <<spf-record-merging,format=title>>, as a conflict indicator, and MUST require the full template to be removed or abort.
 
 Records with `"essential=OnApply"` MUST be applied when the template is first applied, but MAY be subsequently removed or altered — by the user or through the application of another template — without triggering conflict or removal of the owning template.
 
@@ -3010,6 +3016,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
+- Clarified the permitted content of `"spfRules"` and its validation after variable substitution.
+- Specified in <<spf-record-merging,format=title>> how SPF terms are compared and merged, when merging is not possible, and how the rules of the existing record and user changes are treated. The most restrictive qualifier now wins between templates, and the existing record wins over templates.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
