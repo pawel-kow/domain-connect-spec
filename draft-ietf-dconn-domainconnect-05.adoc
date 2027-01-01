@@ -330,7 +330,7 @@ Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
 Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted. ASCII labels, including A-labels, are case-insensitive, while U-labels cannot contain uppercase characters. Wherever names are compared, e.g. in <<conflict-detection,format=title>>, U-labels MUST be converted to A-labels first (see <<RFC5891>> Section 3.1).
 In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, and a label starting with `"xn--"` (case-insensitive) MUST be an `"a-label"`.
 
-In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels, and its last label MUST NOT consist only of digits.
+In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels.
 
 [horizontal]
 Service Provider:: An entity that offers products and services that are configured or accessed using domain names. These services typically rely on DNS for setup, discovery and/or operation. Examples include web hosting, email services, cloud platforms, and other online applications.
@@ -941,9 +941,7 @@ The pointsTo location for A, AAAA, CNAME, NS and MX records. +
 
 When used in a template definition, the value MUST conform to the `"dc-pointsto-tmpl"` syntax for `"CNAME"`/`"MX"` and to the `"dc-pointsto-nat-tmpl"` syntax for A/AAAA/NS (see <<terminology>>). +
 
-For `"CNAME"`, `"MX"` and `"NS"` records the resolved value is a domain name and MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
-
-After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) for `"CNAME"`, `"MX"` and `"NS"` records, and to the presentation format of the corresponding resource record type for `"A"` and `"AAAA"` records.
+After variable substitution, the resolved value for `"CNAME"`, `"MX"` and `"NS"` records MUST conform to the `dc-dns-name` syntax (see <<terminology>>) and MUST be treated as fully qualified, whether or not it ends with a `"."`. For `"A"` and `"AAAA"` records it MUST conform to the presentation format of the record type.
 --
 
 [newline=true]
@@ -1106,9 +1104,7 @@ The target hostname for the SRV record as defined in Section 3.1 of <<RFC2782>>.
 
 When used in a template definition, the value MUST conform to the `dc-pointsto-tmpl` syntax (see <<terminology>>), or be the single label `"."` to indicate that the service is not available. +
 
-The resolved value MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
-
-After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>).
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) and MUST be treated as fully qualified, whether or not it ends with a `"."`.
 --
 
 [newline=true]
@@ -3026,7 +3022,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Aligned `dc-srv-service` with the service name syntax of <<RFC6335>>, with a note on longer names in use.
 - Allowed any underscore-prefixed protocol name in `dc-srv-protocol`.
 - Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
-- Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
+- Disallowed single-label names in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 - Clarified the case handling and comparison of internationalized domain names.
 
 [toc=exclude,numbered=false]
