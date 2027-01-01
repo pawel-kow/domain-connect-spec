@@ -966,7 +966,7 @@ Support of variables in this field is OPTIONAL for DNS Provider.
 JSON key::: `"data"`
 Type::: `"String"`
 
-The value is parsed after variable substitution. For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted even if space character is present in the value. In a value that does not start with `"`, any `"` character is literal, while escapes are decoded as in the quoted form. The DNS Provider MUST split a string longer than 255 octets into several strings.
+The value is parsed after variable substitution. For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted. A value that does not start with `"` is always a single `"<character-string>"`: spaces and `"` characters in it are literal, and escapes are decoded as in the quoted form. The DNS Provider MUST split a string longer than 255 octets into several strings.
 
 `"data"` is not defined for any other Fully Specified or Computed Record Type, which use type-specific data fields, and is ignored there (see <<template-record-extensibility>>).
 
@@ -2124,7 +2124,7 @@ There are three Built-In variables:
 
 For example, with the query string "domain=example.com&host=", `"%fqdn%"` in a template would be "example.com", and with "domain=example.com&host=sub1", `"%fqdn%"` in a template would be "sub1.example.com".
 
-The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute. In any other field, `"@"` is a literal character.
+The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute. In the other fields defined in this document, `"@"` is not a variable and is left as is.
 For some record types, like `"A"` or `"AAAA"` usage of `"@"` in pointsTo would not render a valid IP address, therefore MUST NOT be used. Likewise in `"NS"` record types it would render a circular delegation therefore MUST NOT be used.
 
 Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>). These names are reserved for protocol use.
@@ -3011,7 +3011,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
 - Clarified that `"data"` is ignored on record types that do not use it, and that non-conforming template property and record field names make a template invalid.
-- Clarified parsing of TXT `"data"`, splitting of long strings, prefix matching on multi-string TXT records, and that `"@"` is literal in `"data"`.
+- Clarified parsing of TXT `"data"`, splitting of long strings, prefix matching on multi-string TXT records, and that `"@"` is not a variable in `"data"`.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
