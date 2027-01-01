@@ -296,17 +296,19 @@ dc-pointsto-nat-tmpl =  1*( dc-name-char / named-variable )
 
 ; -- integer fields with optional variable --
 
-dc-ttl-tmpl    =  1*DIGIT / named-variable
+dc-ttl-tmpl    =  dc-ttl-value / named-variable
                 ; constant seconds, or a sole %-variable
 
-dc-ttl-value   =  1*DIGIT
-                ; non-negative integer seconds, resolved
+dc-ttl-value   =  "0" / ( %x31-39 *DIGIT )
+                ; non-negative integer seconds, resolved,
+                ; no leading zeros
 
-dc-uint16-tmpl  =  ( %x30-39 *4DIGIT ) / named-variable
+dc-uint16-tmpl  =  dc-uint16-value / named-variable
                 ; 0-65535 literal, or a sole %-variable
 
-dc-uint16-value =  %x30-39 *4DIGIT
+dc-uint16-value =  "0" / ( %x31-39 *4DIGIT )
                 ; resolved non-negative integer, max 5 digits,
+                ; no leading zeros,
                 ; semantic range 0-65535
 
 ; -- SRV-specific string fields --
@@ -951,7 +953,7 @@ When used in a template definition, the value MUST conform to the `dc-ttl-tmpl` 
 
 After variable substitution, the resolved value MUST conform to the `dc-ttl-value` syntax.
 
-This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider SHOULD NOT reject template application because of invalid value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
+This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider MUST reject template application if the value does not conform to the syntax, but SHOULD NOT reject it because of an unsupported value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
 
 Records forming the same RRset (i.e., sharing owner name and record type) SHOULD be given the same `"ttl"` value in the template definition, since <<RFC2181>> Section 5.2 requires all resource records in an RRset to share a single TTL.
 
@@ -3032,6 +3034,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that an empty `"syncRedirectDomain"` is equivalent to the property not being set.
 - Corrected the `dc-key-label` syntax to accept any LDH label.
 - Clarified signature verification for malformed public key records, unknown keys in these records, and unsupported algorithms or key formats.
+- Disallowed leading zeros in TTL, priority, weight and port values.
+- Clarified that only syntactically valid TTL values are adjusted instead of rejected.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
