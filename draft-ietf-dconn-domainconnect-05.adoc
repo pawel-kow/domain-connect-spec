@@ -108,7 +108,7 @@ The following definitions and rules are imported normatively from other document
 [unordered]
 `"a-label"`:: "A-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
 `"u-label"`:: "U-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
-`"ldh-label"`:: "NR-LDH Label" as defined in Section 2.3.2.2. of <<RFC5890>>.
+`"ldh-label"`:: "LDH Label" as defined in Section 2.3.1 of <<RFC5890>>.
 `"domain-name"`:: "Internationalized Domain Name" as defined in Section 2.3.2.3. of <<RFC5890>>.
 `"state"`:: "state" as defined in Appendix A. Section A5 of <<RFC6749>>.
 `"redirect_uri"`:: "redirect_uri" as defined in Appendix A, Section A.6 of <<RFC6749>>.
@@ -190,8 +190,8 @@ dc-underscore-label =  "_" 1*( ALPHA / DIGIT / "-" )
                     ; RFC 8552 underscore-prefixed DNS label,
                     ; max 63 octets total
 
-dc-key-label   =  a-label / dc-underscore-label
-                ; plain ACE label or RFC 8552 underscore label;
+dc-key-label   =  ldh-label / dc-underscore-label
+                ; LDH label or RFC 8552 underscore label;
                 ; used for the key parameter
 
 dc-pubkey-domain    =  *( dc-underscore-label "." ) domain-name
@@ -1215,6 +1215,7 @@ dc-pubkey-kv      =  ( "p" "=" dc-frag-index )
                    / ( "d" "=" dc-frag-data )
                    / ( "a" "=" dc-alg-id )
                    / ( "t" "=" dc-key-type )
+                   / ( dc-ext-key "=" dc-ext-value )
 
 dc-frag-index     =  1*DIGIT
                    ; positive decimal integer;
@@ -1228,6 +1229,11 @@ dc-alg-id         =  1*( ALPHA / DIGIT / "-" )
 dc-key-type       =  1*( ALPHA / DIGIT / "-" )
                    ; public key format identifier;
                    ; used for t=
+dc-ext-key        =  1*( ALPHA / DIGIT / "-" / "_" )
+                   ; any key other than p, d, a and t;
+                   ; ignored by the DNS Provider
+dc-ext-value      =  *( %x20-2B / %x2D-7E )
+                   ; printable ASCII except ","
 ----
 
 Properties of the public key TXT record:
@@ -1931,7 +1937,7 @@ Request Parameter::: `"key"`
 
 (OPTIONAL) The DNS host label within the `syncPubKeyDomain` at which the public key TXT record is published. +
 
-The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either a plain ACE-form label or an RFC 8552 underscore-prefixed label. +
+The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either an LDH label or an RFC 8552 underscore-prefixed label. +
 
 See the <<signing-procedure>> below.
 --
@@ -2049,9 +2055,9 @@ Upon receiving a Template Apply Request for a template whose `"syncPubKeyDomain"
 
 . Check for required parameters — The request MUST carry both `"sig"` and `"key"` parameters.
 . Retrieve the public key — Query DNS for TXT records at the host formed by prepending the `"key"` parameter value as a label to `"syncPubKeyDomain"` (see <<pubkey-publication>>). If no such records are found, the processing fails.
-. Reassemble key fragments — Collect all TXT records at that host, parse each as a `"dc-pubkey-record"`, and concatenate the `"d"` values in ascending order of `"p"` to obtain the complete encoded public key.
-. Determine algorithm and key format — Read the `"a"` and `"t"` fields. If absent, assume `"RS256"` and `"x509"` respectively.
-. Decode the public key - decode the key from Base64 encoding and key format indicated by `"t"`. 
+. Reassemble key fragments — Collect all TXT records at that host, parse each as a `"dc-pubkey-record"`, ignoring any key other than `"p"`, `"d"`, `"a"` and `"t"` and any record that does not conform to this rule or does not contain exactly one `"p"` and one `"d"`, and concatenate the `"d"` values in ascending order of `"p"` to obtain the complete encoded public key.
+. Determine algorithm and key format — Read the `"a"` and `"t"` fields. If absent, assume `"RS256"` and `"x509"` respectively. If the DNS Provider does not support the algorithm or the key format, the processing fails.
+. Decode the public key - decode the key from Base64 encoding and key format indicated by `"t"`. If the result is not exactly one complete key, e.g. because a fragment is missing or was ignored, the processing fails.
 . Construct the canonical input string — Remove the `"sig"` and `"key"` key/value pairs from the received query string without reordering or re-encoding the remaining of the query string. If the canonical string needs to be reconstructed from individual parameters (what is not RECOMMENDED), the same construction steps as the signing procedure MUST be followed (see <<signing-procedure>>).
 . Verify the signature — URL-decode then base64-decode per <<RFC4648>> the `"sig"` parameter value, and verify the signature against the input string using the retrieved public key and identified algorithm.
 
@@ -3010,6 +3016,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
+- Corrected the `dc-key-label` syntax to accept any LDH label.
+- Clarified signature verification for malformed public key records, unknown keys in these records, and unsupported algorithms or key formats.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
