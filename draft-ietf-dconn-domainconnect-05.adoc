@@ -2273,7 +2273,7 @@ DNS Providers MAY choose to maintain state inside records in DNS indicating the 
 
 A DNS Provider that maintains this state may be able to provide an improved experience for users, telling them the services enabled. They also may be able to have more advanced handling of conflicts and assure integrity of applied template instances. 
 
-A template instance is identified by the pair `"domain"` and `"host"` where the template has been applied. Therefore, the same template MUST be able to be applied more than once to the same DNS zone identified by `"domain"`, as long as the value of `"host"` parameter differs. Applying the same template again with the same `"host"` replaces the previous instance: its records are removed and the records of the new instance are written, unless the rules of <<multi-instance,format=title>> or <<group-filtering,format=title>> apply. A DNS Provider MAY implement this as an in-place update, provided the resulting zone content and template state are the same as removing and then applying.
+A template instance is identified by the pair `"domain"` and `"host"` where the template has been applied. Therefore, the same template MUST be able to be applied more than once to the same DNS zone identified by `"domain"`, as long as the value of `"host"` parameter differs. Applying the same template again with the same `"host"` replaces the previous instance: its records are removed (see <<calc-conflict-resolution>>) and the records of the new instance are written, unless the rules of <<multi-instance,format=title>> or <<group-filtering,format=title>> apply. A DNS Provider MAY implement this as an in-place update, provided the resulting zone content and template state are the same as removing and then applying.
 
 Manual changes made by the user at the DNS Provider MAY also trigger conflict detection against applied templates in order to maintain integrity.
 
@@ -2366,6 +2366,8 @@ Records with `"essential=OnApply"` MUST be applied when the template is first ap
 
 A resolved template record that is byte-identical to a resource record already present in the target zone — same owner name, type, class and RDATA — MUST NOT be treated as a conflict, regardless of the conflict-detection rules above. Instead of removing the existing record or the whole template, the DNS Provider applies the new template on top of it, so that the record is now shared between the existing configuration and the newly applied template.
 
+The shared record SHOULD keep its existing TTL, which is then also the value used for it when reconciling the TTL of the RRset (see <<steps-to-apply>>). A record that is removed together with its template instance or group as part of the same application, e.g. when a template is re-applied, is not considered already present: it is written again with the TTL from the template.
+
 Whether a second, byte-identical copy of the record is stored in DNS Provider's system, or the duplicate is skipped so that a single record remains, is left to the DNS Provider and the capabilities of its underlying DNS software. Both behaviors are conformant - the observable DNS response MUST be equivalent in either case and contain only a single resource record.
 
 [[calc-conflict-resolution]]
@@ -2373,7 +2375,7 @@ Whether a second, byte-identical copy of the record is stored in DNS Provider's 
 
 A DNS Provider not maintaining applied template state, applying a template whose records conflict with any existing record in the zone MUST remove all those conflicting records.
 
-When a DNS Provider maintains applied template state, applying a template whose records conflict with records written by a previously applied template MUST cause the conflicting prior template to be removed in its entirety, unless a conflicting record is explicitly marked as non essential and eligible for removal. As an example: if template T1 wrote records A and B, and template T2 is applied with records B and C, record B conflicts, and T1 is removed together with all its records before T2 is applied. Where such a provider shares a single record between more than one applied template instance (see <<identical-records>>), it MUST retain that record until the last instance referencing it is removed, and MUST remove it only when no remaining instance still requires it.
+When a DNS Provider maintains applied template state, applying a template whose records conflict with records written by a previously applied template MUST cause the conflicting prior template to be removed in its entirety, unless a conflicting record is explicitly marked as non essential and eligible for removal. As an example: if template T1 wrote records A and B, and template T2 is applied with records B and C, record B conflicts, and T1 is removed together with all its records before T2 is applied. Where such a provider shares a single record between more than one applied template instance (see <<identical-records>>), it MUST retain that record until the last instance referencing it is removed, and MUST remove it only when no remaining instance still requires it. A shared record that did not originate from a template instance MUST NOT be removed together with the instances sharing it.
 
 [[user_authorization_of_changes]]
 === User Authorization of Changes
@@ -3010,6 +3012,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
+- Clarified that a record which existed independently of any template is retained when the templates sharing it are removed.
+- Clarified the TTL of identical records and their handling when a template is re-applied.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
