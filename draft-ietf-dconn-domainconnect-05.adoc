@@ -722,7 +722,7 @@ Type::: `"String"`
 
 (OPTIONAL) A comma-separated list of domain names to which the DNS Provider is permitted to send the post-apply redirect in the synchronous flow. +
 
-The value MUST conform to the `"dc-host-list"` syntax (see <<terminology>>). An empty string is invalid and MUST NOT be treated as if the property were not set.
+The value MUST conform to the `"dc-host-list"` syntax (see <<terminology>>) or be empty. An empty value is equivalent to the property not being set.
 --
 
 [newline=true]
@@ -3013,7 +3013,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
 - Defined the handling of empty apply parameter and variable values.
-- Clarified that an empty `"syncRedirectDomain"` is invalid.
+- Clarified that an empty `"syncRedirectDomain"` is equivalent to the property not being set.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
