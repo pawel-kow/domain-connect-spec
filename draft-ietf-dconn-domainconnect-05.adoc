@@ -270,9 +270,8 @@ dc-essential   =  "Always" / "OnApply"
 dc-txt-conflict-mode =  "None" / "All" / "Prefix"
                 ; default is "None"
 
-dc-conflict-prefix =  1*( %x21-24 / %x26-7E )
-                ; non-empty printable ASCII (U+0021..U+007E);
-                ; no "%", as no variable expressions permitted
+dc-conflict-prefix =  1*(%x21-7E)
+                ; non-empty printable ASCII (U+0021..U+007E)
 
 ; -- property value field --
 
@@ -1012,7 +1011,7 @@ Type::: `"String"`
 
 The prefix to detect conflicts when txtConflict-MatchingMode is `"Prefix"`. <<conflict-detection, See below>>. +
 
-The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>).
+The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>). It is not subject to variable substitution, and a `"%"` in it is literal.
 --
 
 [newline=true]
@@ -3030,7 +3029,6 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
 - Defined `"%%"` as an escape for a literal `"%"` in template fields.
-- Disallowed `"%"` in `"txtConflictMatchingPrefix"`, which is not subject to variable substitution.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
