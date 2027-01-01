@@ -120,7 +120,7 @@ The following definitions and rules are imported normatively from other document
 
 The following additional syntax rules are defined in this document and used normatively throughout.
 
-`"dc-name-char"`:: any Unicode Assignable code point allowed in `"domain-name"` except `"%"` and `"@"`
+`"dc-name-char"`:: any Unicode Assignable code point allowed in `dc-dns-name` except `"%"` and `"@"`
 
 The following additional ABNF rules are defined in this document and used normatively throughout.
 
@@ -278,6 +278,12 @@ dc-rdata-escape =  "\" ( 3DIGIT / %x21-7E )
 
 ; -- host / name / pointsTo / target fields --
 
+dc-dns-name     =  ( "*" / dc-dns-label ) *( "." dc-dns-label ) [ "." ]
+                 ; resolved DNS name in a record field
+
+dc-dns-label    =  u-label / 1*63( ALPHA / DIGIT / "-" / "_" )
+                 ; MUST NOT start or end with "-";
+                 ; if it starts with "xn--", MUST be an a-label
 
 dc-host-tmpl    = ""
                  ; empty string
@@ -319,7 +325,10 @@ dc-srv-service  =  dc-underscore-label
 ----
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
-Where a parameter description specifies `"domain-name"`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted.
+Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted.
+In a `dc-dns-name`, non-ASCII labels MUST be converted to lowercase before validation.
+
+In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels, and its last label MUST NOT consist only of digits.
 
 [horizontal]
 Service Provider:: An entity that offers products and services that are configured or accessed using domain names. These services typically rely on DNS for setup, discovery and/or operation. Examples include web hosting, email services, cloud platforms, and other online applications.
@@ -896,7 +905,7 @@ A value of empty or `"@"` indicates the root of the applied host and domain. In 
 
 When used in a template definition, the value MUST conform to the `dc-host-tmpl` syntax (see <<terminology>>). +
 
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>) or be empty.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be empty.
 --
 
 [newline=true]
@@ -915,7 +924,7 @@ A value of empty or `"@"` indicates the root of the applied host and domain. +
 
 When used in a template definition, the value MUST conform to the `dc-host-tmpl` syntax (see <<terminology>>). +
 
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>) or be empty.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be empty.
 --
 
 [newline=true]
@@ -932,7 +941,7 @@ When used in a template definition, the value MUST conform to the `"dc-pointsto-
 
 For `"CNAME"`, `"MX"` and `"NS"` records the resolved value is a domain name and MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
 
-After variable substitution, the resolved value MUST conform to the presentation format of the corresponding resource record type.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be `"."` for `"CNAME"`, `"MX"` and `"NS"` records, and to the presentation format of the corresponding resource record type for `"A"` and `"AAAA"` records.
 --
 
 [newline=true]
@@ -1095,7 +1104,7 @@ When used in a template definition, the value MUST conform to the `dc-pointsto-t
 
 The resolved value MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
 
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>), or be `"."`.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>), or be `"."`.
 --
 
 [newline=true]
@@ -3010,6 +3019,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
+- Added `dc-dns-name` to <<terminology,format=title>> for names in template records, allowing underscores and wildcards.
+- Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
