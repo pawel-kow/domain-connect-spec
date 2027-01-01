@@ -288,7 +288,8 @@ dc-rdata-escape =  "\" ( 3DIGIT / %x21-7E )
 
 ; -- host / name / pointsTo / target fields --
 
-dc-dns-name     =  ( "*" / dc-dns-label ) *( "." dc-dns-label ) [ "." ]
+dc-dns-name     =  "." / ( ( "*" / dc-dns-label )
+                   *( "." dc-dns-label ) [ "." ] )
                  ; DNS name; used for resolved record fields
                  ; and the host parameter
 
@@ -954,7 +955,7 @@ When used in a template definition, the value MUST conform to the `"dc-pointsto-
 
 For `"CNAME"`, `"MX"` and `"NS"` records the resolved value is a domain name and MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
 
-After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be `"."` for `"CNAME"`, `"MX"` and `"NS"` records, and to the presentation format of the corresponding resource record type for `"A"` and `"AAAA"` records.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) for `"CNAME"`, `"MX"` and `"NS"` records, and to the presentation format of the corresponding resource record type for `"A"` and `"AAAA"` records.
 --
 
 [newline=true]
@@ -1121,7 +1122,7 @@ When used in a template definition, the value MUST conform to the `dc-pointsto-t
 
 The resolved value MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
 
-After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>), or be `"."`.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>).
 --
 
 [newline=true]
