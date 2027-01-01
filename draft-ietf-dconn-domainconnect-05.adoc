@@ -283,8 +283,7 @@ dc-dns-name     =  ( "*" / dc-dns-label ) *( "." dc-dns-label ) [ "." ]
                  ; and the host parameter
 
 dc-dns-label    =  u-label / 1*63( ALPHA / DIGIT / "-" / "_" )
-                 ; MUST NOT start or end with "-";
-                 ; if it starts with "xn--", MUST be an a-label
+                 ; single label of a DNS name
 
 dc-host-tmpl    = ""
                  ; empty string
@@ -320,8 +319,7 @@ dc-uint16-value =  %x30-39 *4DIGIT
 
 dc-srv-protocol =  dc-underscore-label
                 ; underscore-prefixed protocol per RFC 2782,
-                ; e.g. "_tcp" or "_udp"; SHOULD be registered
-                ; per RFC 8552
+                ; e.g. "_tcp" or "_udp"
 
 dc-srv-service  =  "_" service-name
                 ; underscore-prefixed service name per RFC 6335
@@ -329,7 +327,7 @@ dc-srv-service  =  "_" service-name
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
 Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted.
-In a `dc-dns-name`, non-ASCII labels MUST be converted to lowercase before validation.
+In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, a label starting with `"xn--"` MUST be an `"a-label"`, and non-ASCII labels MUST be converted to lowercase before validation.
 
 In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels, and its last label MUST NOT consist only of digits.
 
