@@ -953,7 +953,7 @@ When used in a template definition, the value MUST conform to the `dc-ttl-tmpl` 
 
 After variable substitution, the resolved value MUST conform to the `dc-ttl-value` syntax.
 
-This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider MUST reject a value that does not conform to the syntax, but SHOULD NOT reject template application because of an unsupported value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
+This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider MUST reject template application if the value does not conform to the syntax, but SHOULD NOT reject it because of an unsupported value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
 
 Records forming the same RRset (i.e., sharing `"host"`/`"name"` and record type) SHOULD be given the same `"ttl"` value in the template definition, since <<RFC2181>> Section 5.2 requires all resource records in an RRset to share a single TTL.
 
