@@ -2253,19 +2253,19 @@ The implementation would be left to the DNS Provider, but to facilitate this SPF
 `"spfRules"`::
 Determines the desired rules -  see: <<template-record, SPF Rules>>
 
-When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record.
+When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record. If no rules are left after a template is removed, the DNS Provider MUST remove the SPF TXT record, unless it existed before the templates were applied.
 
 Rules of the existing SPF TXT record that were merged in from a template count as rules of that template. All other rules, including those added or changed by the user, are the record's own. A DNS Provider not maintaining applied template state treats all rules of the existing record as the record's own. The rules are merged as follows:
 
 * Two terms specify the same rule if they are equal apart from the qualifier, compared case-insensitively except for macro letters. A missing qualifier is equivalent to `"+"`. The same rule is included only once.
-* The record's own rules MUST be retained, also when a template contributing the same rule is removed. They SHOULD keep their text and take precedence, including the qualifier, over the same rule from a template.
+* The record's own rules MUST be retained, also when a template contributing the same rule is removed, and MUST take precedence, including the qualifier, over the same rule from a template. They MUST be placed before the template rules, in their existing order, and SHOULD keep their text.
 * If several templates specify the same rule with different qualifiers, the most restrictive one SHOULD be applied, in the order `"-"`, `"~"`, `"?"`, `"+"`.
 
 DNS Provider SHOULD also allow the end user to modify the SPF record after merging. The next recalculation does not restore the record's own rules deleted by the user, but merges in again the rules of templates that are still applied.
 
-Due to merging step in between, the resulting SPF TXT records are considered non-essential. That means the user may decide to override the final calculated value or remove the whole SPF record. This action MUST NOT lead to removal of any related templates in conflict detection and template integrity routines if implemented by the DNS Provider. Likewise, merging into an SPF TXT record written by another template MUST NOT lead to removal of that template, even if the record is essential.
+Due to merging step in between, the resulting SPF TXT records are considered non-essential. That means the user may decide to override the final calculated value or remove the whole SPF record. This action MUST NOT lead to removal of any related templates in conflict detection and template integrity routines if implemented by the DNS Provider.
 
-Merging is not possible if there is more than one SPF TXT record on the host, or if the existing one contains a `"redirect="` modifier, more than one `"exp="` modifier or an invalid term. A missing `"all"` term, or one that is not the last term, does not prevent merging. If merging is not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX or abort the operation.
+Merging is not possible if there is more than one SPF TXT record on the host, if the existing one contains a `"redirect="` modifier or an invalid term, or if the existing or the merged one contains more than one `"exp="` modifier. A missing `"all"` term, or one that is not the last term, does not prevent merging. If merging is not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX or abort the operation.
 
 Service Providers MUST NOT check content of TXT SPF record for an exact match, as it might be strongly influenced by the DNS Provider merging strategy and user actions.
 
