@@ -318,8 +318,10 @@ dc-uint16-value =  %x30-39 *4DIGIT
 
 ; -- SRV-specific string fields --
 
-dc-srv-protocol =  "_tcp" / "_udp" / "_sctp" / "_dccp"
-                ; underscore-prefixed transport per RFC 2782
+dc-srv-protocol =  dc-underscore-label
+                ; underscore-prefixed protocol per RFC 2782,
+                ; e.g. "_tcp" or "_udp"; SHOULD be registered
+                ; per RFC 8552
 
 dc-srv-service  =  "_" service-name
                 ; underscore-prefixed service name per RFC 6335
@@ -3023,6 +3025,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
 - Aligned `dc-srv-service` with the service name syntax of <<RFC6335>>, with a note on longer names in use.
+- Allowed any underscore-prefixed protocol name in `dc-srv-protocol`.
 - Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
 - Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
 
