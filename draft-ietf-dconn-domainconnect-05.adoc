@@ -271,8 +271,7 @@ dc-txt-conflict-mode =  "None" / "All" / "Prefix"
                 ; default is "None"
 
 dc-conflict-prefix =  1*(%x21-7E)
-                ; non-empty printable ASCII (U+0021..U+007E);
-                ; no variable expressions permitted
+                ; non-empty printable ASCII (U+0021..U+007E)
 
 ; -- property value field --
 
@@ -821,7 +820,7 @@ The `"templateSpecVersion"` property (see <<template-definition>>) identifies th
 Each template record is an entry that contains a type and several
 other values depending on the type.
 
-Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied. A literal `"%"` is written as `"%%"` (see <<variables>>).
+Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied. In `"data"` and `"spfRules"`, a literal `"%"` is written as `"%%"` (see <<variables>>).
 
 
 Each record MUST contain the following elements unless otherwise specified.
@@ -1012,7 +1011,7 @@ Type::: `"String"`
 
 The prefix to detect conflicts when txtConflict-MatchingMode is `"Prefix"`. <<conflict-detection, See below>>. +
 
-The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>).
+The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>). It is not subject to variable substitution, and a `"%"` in it is literal.
 --
 
 [newline=true]
