@@ -1131,7 +1131,7 @@ The following table lists the fields that are defined for each record type by th
 
 [cols=",",options="header",title="Fields per record type"]
 |=======================================================================
-|Type|Required fields
+|Type|Defined fields
 
 |`"A"`|`"host"`, `"pointsTo"`, `"ttl"`
 
@@ -1141,7 +1141,7 @@ The following table lists the fields that are defined for each record type by th
 
 |`"NS"`|`"host"`, `"pointsTo"`, `"ttl"`
 
-|`"TXT"`|`"host"`, `"data"`, `"ttl"`; not always required: `"txtConflictMatchingMode"`, `"txtConflictMatchingPrefix"`
+|`"TXT"`|`"host"`, `"data"`, `"ttl"`, `"txtConflictMatchingMode"`, `"txtConflictMatchingPrefix"`
 
 |`"MX"`|`"host"`, `"pointsTo"`, `"ttl"`, `"priority"`
 
