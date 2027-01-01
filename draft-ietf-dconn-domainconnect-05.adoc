@@ -326,7 +326,7 @@ dc-srv-service  =  "_" service-name
 ----
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
-Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted. ASCII labels, including A-labels, are case-insensitive, while U-labels cannot contain uppercase characters and are compared as is.
+Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted. ASCII labels, including A-labels, are case-insensitive, while U-labels cannot contain uppercase characters. Wherever names are compared, e.g. in <<conflict-detection,format=title>>, U-labels MUST be converted to A-labels first (see <<RFC5891>> Section 3.1).
 In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, and a label starting with `"xn--"` (case-insensitive) MUST be an `"a-label"`.
 
 In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels, and its last label MUST NOT consist only of digits.
@@ -3026,6 +3026,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Allowed any underscore-prefixed protocol name in `dc-srv-protocol`.
 - Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
 - Disallowed single-label names and all-digit last labels in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
+- Clarified the case handling and comparison of internationalized domain names.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
