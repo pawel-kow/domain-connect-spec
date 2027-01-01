@@ -338,8 +338,8 @@ dc-srv-service  =  "_" service-name
 ----
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
-Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted.
-In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, and a label starting with `"xn--"` MUST be an `"a-label"`.
+Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted. ASCII labels, including A-labels, are case-insensitive, while U-labels cannot contain uppercase characters and are compared as is.
+In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, and a label starting with `"xn--"` (case-insensitive) MUST be an `"a-label"`.
 
 In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels, and its last label MUST NOT consist only of digits.
 
