@@ -808,7 +808,7 @@ The set of template-definition properties defined above MAY be extended. To keep
 * Property names without any prefix are reserved for this specification and for future standards-track extensions that normatively require this document as their base. Such names are managed through the IANA "Domain Connect Template Properties" registry (see <<iana-template-properties>>). Implementations MUST NOT introduce private or vendor-specific properties using unprefixed names.
 * Property names beginning with `"vnd."` are reserved for vendor-specific and private use. A vendor SHOULD further namespace such properties with a vendor identifier (e.g. `"vnd.example.fooBar"`), and such names MAY be registered in the IANA "Domain Connect Template Properties" registry (see <<iana-template-properties>>). Properties using this prefix MUST NOT be assumed to be interoperable across implementations, and the property name MUST conform to the `dc-vnd-property` syntax (see <<terminology>>).
 
-Both DNS Providers and Service Providers process template definitions. An implementation of either role MUST ignore any template property it does not recognize. The mere presence of an unrecognized property MUST NOT cause the template to be rejected. This applies equally to unprefixed properties added by later revisions of this specification and to `"vnd."` properties.
+Both DNS Providers and Service Providers process template definitions. Every property name MUST conform to the `dc-template-property` syntax (see <<terminology>>). A template with a non-conforming property name is invalid and MUST be rejected. An implementation of either role MUST ignore any other template property it does not recognize. The mere presence of an unrecognized property MUST NOT cause the template to be rejected. This applies equally to unprefixed properties added by later revisions of this specification and to `"vnd."` properties.
 
 The `"crit"` property (see <<template-definition>>) overrides this default for the properties it lists: if an implementation does not understand and cannot process one or more of those properties, it MUST reject the template and MUST NOT apply it. A listed name that does not correspond to a property present in the template definition, is by definition understood.
 
@@ -978,9 +978,9 @@ Support of variables in this field is OPTIONAL for DNS Provider.
 JSON key::: `"data"`
 Type::: `"String"`
 
-For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted even if space character is present in the value.
+The value is parsed after variable substitution. For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted. A value that does not start with `"` is always a single `"<character-string>"`: spaces and `"` characters in it are literal, and escapes are decoded as in the quoted form. The DNS Provider MUST split a string longer than 255 octets into several strings.
 
-`"data"` MUST NOT be present in a template record for any Fully Specified or Computed Record Type, which use type-specific data fields defined in this specification.
+`"data"` is not defined for any other Fully Specified or Computed Record Type, which use type-specific data fields, and is ignored there (see <<template-record-extensibility>>).
 
 For a Generic Record Type, this field contains the canonical presentation format of the record, following <<RFC3597>> generic or type-specific encoding.
 --
@@ -1175,13 +1175,13 @@ The set of template record fields defined above MAY be extended. Record field na
 - unprefixed names are reserved for this specification and for future standards-track extensions that normatively require this document as their base
 - names beginning with `"vnd."` are reserved for vendor-specific and private use. 
 
-Every record field name MUST conform to the `dc-record-field` syntax (see <<terminology>>).
+Every record field name MUST conform to the `dc-record-field` syntax (see <<terminology>>). A template with a non-conforming field name is invalid and MUST be rejected.
 
 Record fields fall into two categories. Protocol-level fields — `"type"`, `"groupId"`, `"essential"` and `"crit"` — are defined by this protocol and are applicable to a record irrespective of its `"type"`. Because such a field must carry the same meaning for every record type, unprefixed protocol-level field names are coordinated through the IANA "Domain Connect Protocol-Level Record Fields" registry (see <<iana-record-fields>>). All remaining fields are type-specific: they carry the RDATA of a particular record type or are otherwise meaningful only for certain types.
 
 The two categories MUST NOT collide. A protocol-level field name, being valid for every record type, MUST NOT reuse a name already used as a type-specific field by any record type, and a specification defining type-specific fields MUST NOT reuse a name registered as protocol-level (see <<iana-record-fields>>).
 
-An implementation MUST ignore any record field it does not recognize, and MUST ignore any recognized field that is not defined for the record's type. The mere presence of such a field MUST NOT cause the record or the template to be rejected.
+An implementation MUST ignore any other record field it does not recognize, and MUST ignore any recognized field that is not defined for the record's type. The mere presence of such a field MUST NOT cause the record or the template to be rejected.
 
 The `"crit"` record field (see <<record-crit>>) overrides this default for the fields it lists: if an implementation does not understand and cannot process one or more of those fields, it MUST reject the template and MUST NOT apply it. Rejection applies to the template as a whole, not only to the record carrying the `"crit"` field, because a partially applied template would leave the service configured incorrectly. For the same reason, the check covers every record of the template, including records excluded by group filtering (see <<group-filtering>>). A listed name that does not correspond to a field present in the record is by definition understood.
 
@@ -2146,7 +2146,7 @@ There are three Built-In variables:
 
 For example, with the query string "domain=example.com&host=", `"%fqdn%"` in a template would be "example.com", and with "domain=example.com&host=sub1", `"%fqdn%"` in a template would be "sub1.example.com".
 
-The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute.
+The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute. In the other fields defined in this document, `"@"` is not a variable and is left as is.
 For some record types, like `"A"` or `"AAAA"` usage of `"@"` in pointsTo would not render a valid IP address, therefore MUST NOT be used. Likewise in `"NS"` record types it would render a circular delegation therefore MUST NOT be used.
 
 Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>). These names are reserved for protocol use.
@@ -2364,7 +2364,7 @@ Conflict detection is performed by the DNS Provider prior to template applicatio
 * TXT record conflict detection is governed by the `"txtConflictMatchingMode"` property of the template record:
 ** `"None"` — the record does not conflict with any other TXT record.  This is the default.
 ** `"All"` — the record conflicts with any other TXT record on the same host.
-** `"Prefix"` — the record conflicts with any other TXT record on the same host whose value starts with `"txtConflictMatchingPrefix"`.
+** `"Prefix"` — the record conflicts with any other TXT record on the same host whose value, i.e., the concatenation of its strings, starts with `"txtConflictMatchingPrefix"`.
 
 Note: A DNS Provider MUST also check the applicability of all generated records to the target DNS zone against constraints imposed by the DNS protocol itself, such as the coexistence rules of <<RFC2181>>, as well as any other local capabilities, limits or policies.
 
@@ -3061,6 +3061,8 @@ The authors wish to thank the following persons for their feedback and suggestio
 - Clarified the permitted content of `"spfRules"` and its validation after variable substitution.
 - Specified in <<spf-record-merging,format=title>> how SPF terms are compared and merged, when merging is not possible, and how the rules of the existing record and user changes are treated. The most restrictive qualifier now wins between templates, and the existing record wins over templates.
 - Clarified when `"txtConflictMatchingMode"` and `"txtConflictMatchingPrefix"` are required, and allowed spaces in the prefix.
+- Clarified that `"data"` is ignored on record types that do not use it, and that non-conforming template property and record field names make a template invalid.
+- Clarified parsing of TXT `"data"`, splitting of long strings, prefix matching on multi-string TXT records, and that `"@"` is not a variable in `"data"`.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
