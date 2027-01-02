@@ -108,19 +108,17 @@ The following definitions and rules are imported normatively from other document
 [unordered]
 `"a-label"`:: "A-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
 `"u-label"`:: "U-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
-`"ldh-label"`:: "NR-LDH Label" as defined in Section 2.3.2.2. of <<RFC5890>>.
+`"nr-ldh-label"`:: "NR-LDH Label" as defined in Section 2.3.2.2. of <<RFC5890>>.
 `"domain-name"`:: "Internationalized Domain Name" as defined in Section 2.3.2.3. of <<RFC5890>>.
 `"state"`:: "state" as defined in Appendix A. Section A5 of <<RFC6749>>.
-`"redirect_uri"`:: "redirect_uri" as defined in Appendix A, Section A.6 of <<RFC6749>>.
 `"unicode-assignable"`:: "Unicode Assignables" as defined in Section 4.3 of <<RFC9839>>.
 `"JSON number"`:: "number" as defined in Section 6 of <<RFC8259>>.
-`"srv-rdata"`:: SRV RDATA fields as defined in Section 3.1 of <<RFC2782>>.
 `"service-name"`:: "Service Name" as defined in Section 5.1 of <<RFC6335>>.
 `"presentation format"`:: "Presentation Format" as defined in Section 1 of <<RFC9499>>.
 
 The following additional syntax rules are defined in this document and used normatively throughout.
 
-`"dc-name-char"`:: any Unicode Assignable code point allowed in `"domain-name"` except `"%"` and `"@"`
+`"dc-name-char"`:: any Unicode Assignable code point allowed in `dc-dns-name` except `"%"` and `"@"`
 
 The following additional ABNF rules are defined in this document and used normatively throughout.
 
@@ -190,8 +188,8 @@ dc-underscore-label =  "_" 1*( ALPHA / DIGIT / "-" )
                     ; RFC 8552 underscore-prefixed DNS label,
                     ; max 63 octets total
 
-dc-key-label   =  a-label / dc-underscore-label
-                ; plain ACE label or RFC 8552 underscore label;
+dc-key-label   =  a-label / nr-ldh-label / dc-underscore-label
+                ; plain, ACE or RFC 8552 underscore label;
                 ; used for the key parameter
 
 dc-pubkey-domain    =  *( dc-underscore-label "." ) domain-name
@@ -225,10 +223,21 @@ named-variable  =  "%" variable-name "%"
 
 template-apex-var =  "@"
                 ; zone-apex / fqdn shorthand; MUST appear alone
-                ; in host/name or pointsTo/data fields
+                ; in host/name, pointsTo or target fields
 
 variable-name   =  1*( ALPHA / DIGIT / "-" / "_" )
                 ; identifier of a template variable
+
+template-string =  *( named-variable / escaped-percent
+                      / template-char )
+                ; string-valued template field that permits
+                ; variables and has no more specific syntax
+
+escaped-percent =  "%%"
+                ; literal "%"
+
+template-char   =  %x00-24 / %x26-10FFFF
+                ; any Unicode code point except "%"
 
 ; ---- Template record field rules ----
 
@@ -259,9 +268,8 @@ dc-essential   =  "Always" / "OnApply"
 dc-txt-conflict-mode =  "None" / "All" / "Prefix"
                 ; default is "None"
 
-dc-conflict-prefix =  1*(%x21-7E)
-                ; non-empty printable ASCII (U+0021..U+007E);
-                ; no variable expressions permitted
+dc-conflict-prefix =  1*(%x20-7E)
+                ; non-empty printable ASCII (U+0020..U+007E)
 
 ; -- property value field --
 
@@ -278,6 +286,13 @@ dc-rdata-escape =  "\" ( 3DIGIT / %x21-7E )
 
 ; -- host / name / pointsTo / target fields --
 
+dc-dns-name     =  "." / ( ( "*" / dc-dns-label )
+                   *( "." dc-dns-label ) [ "." ] )
+                 ; DNS name; used for resolved record fields
+                 ; and the host parameter
+
+dc-dns-label    =  u-label / 1*63( ALPHA / DIGIT / "-" / "_" )
+                 ; single label of a DNS name
 
 dc-host-tmpl    = ""
                  ; empty string
@@ -296,30 +311,36 @@ dc-pointsto-nat-tmpl =  1*( dc-name-char / named-variable )
 
 ; -- integer fields with optional variable --
 
-dc-ttl-tmpl    =  1*DIGIT / named-variable
+dc-ttl-tmpl    =  dc-ttl-value / named-variable
                 ; constant seconds, or a sole %-variable
 
-dc-ttl-value   =  1*DIGIT
-                ; non-negative integer seconds, resolved
+dc-ttl-value   =  "0" / ( %x31-39 *DIGIT )
+                ; non-negative integer seconds, resolved,
+                ; no leading zeros
 
-dc-uint16-tmpl  =  ( %x30-39 *4DIGIT ) / named-variable
+dc-uint16-tmpl  =  dc-uint16-value / named-variable
                 ; 0-65535 literal, or a sole %-variable
 
-dc-uint16-value =  %x30-39 *4DIGIT
+dc-uint16-value =  "0" / ( %x31-39 *4DIGIT )
                 ; resolved non-negative integer, max 5 digits,
+                ; no leading zeros,
                 ; semantic range 0-65535
 
 ; -- SRV-specific string fields --
 
-dc-srv-protocol =  "_tcp" / "_udp" / "_sctp" / "_dccp"
-                ; underscore-prefixed transport per RFC 2782
+dc-srv-protocol =  dc-underscore-label
+                ; underscore-prefixed protocol per RFC 2782,
+                ; e.g. "_tcp" or "_udp"
 
-dc-srv-service  =  dc-underscore-label
+dc-srv-service  =  "_" service-name
                 ; underscore-prefixed service name per RFC 6335
 ----
 
 Internationalized domain names (IDN) are handled in accordance with <<RFC5891>>.
-Where a parameter description specifies `"domain-name"`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted.
+Where a parameter description specifies `"domain-name"` or `dc-dns-name`, both the ACE (`"A-label"`) and the Unicode (`"U-label"`) forms are accepted. ASCII labels, including A-labels, are case-insensitive, while U-labels cannot contain uppercase characters. Wherever names are compared, e.g. in <<conflict-detection,format=title>>, U-labels MUST be converted to A-labels first (see <<RFC5891>> Section 3.1).
+In a `dc-dns-name`, a label MUST NOT start or end with `"-"`, and a label starting with `"xn--"` (case-insensitive) MUST be an `"a-label"`.
+
+In the `"domain"` apply parameter and the `"syncPubKeyDomain"` and `"syncRedirectDomain"` template properties, each `"domain-name"` MUST have at least two labels.
 
 [horizontal]
 Service Provider:: An entity that offers products and services that are configured or accessed using domain names. These services typically rely on DNS for setup, discovery and/or operation. Examples include web hosting, email services, cloud platforms, and other online applications.
@@ -722,7 +743,7 @@ Type::: `"String"`
 
 (OPTIONAL) A comma-separated list of domain names to which the DNS Provider is permitted to send the post-apply redirect in the synchronous flow. +
 
-The value MUST conform to the `"dc-host-list"` syntax (see <<terminology>>).
+The value MUST conform to the `"dc-host-list"` syntax (see <<terminology>>) or be empty. An empty value is equivalent to the property not being set.
 --
 
 [newline=true]
@@ -796,7 +817,7 @@ The set of template-definition properties defined above MAY be extended. To keep
 * Property names without any prefix are reserved for this specification and for future standards-track extensions that normatively require this document as their base. Such names are managed through the IANA "Domain Connect Template Properties" registry (see <<iana-template-properties>>). Implementations MUST NOT introduce private or vendor-specific properties using unprefixed names.
 * Property names beginning with `"vnd."` are reserved for vendor-specific and private use. A vendor SHOULD further namespace such properties with a vendor identifier (e.g. `"vnd.example.fooBar"`), and such names MAY be registered in the IANA "Domain Connect Template Properties" registry (see <<iana-template-properties>>). Properties using this prefix MUST NOT be assumed to be interoperable across implementations, and the property name MUST conform to the `dc-vnd-property` syntax (see <<terminology>>).
 
-Both DNS Providers and Service Providers process template definitions. An implementation of either role MUST ignore any template property it does not recognize. The mere presence of an unrecognized property MUST NOT cause the template to be rejected. This applies equally to unprefixed properties added by later revisions of this specification and to `"vnd."` properties.
+Both DNS Providers and Service Providers process template definitions. Every property name MUST conform to the `dc-template-property` syntax (see <<terminology>>). A template with a non-conforming property name is invalid and MUST be rejected. An implementation of either role MUST ignore any other template property it does not recognize. The mere presence of an unrecognized property MUST NOT cause the template to be rejected. This applies equally to unprefixed properties added by later revisions of this specification and to `"vnd."` properties.
 
 The `"crit"` property (see <<template-definition>>) overrides this default for the properties it lists: if an implementation does not understand and cannot process one or more of those properties, it MUST reject the template and MUST NOT apply it. A listed name that does not correspond to a property present in the template definition, is by definition understood.
 
@@ -810,7 +831,7 @@ The `"templateSpecVersion"` property (see <<template-definition>>) identifies th
 Each template record is an entry that contains a type and several
 other values depending on the type.
 
-Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied.
+Many of these values can contain variables, which are expressed as strings surrounded with `"%"` or special variable `"@"` (See: <<variables>>). Variables are replaced with values when the template is applied. In `"data"` and `"spfRules"`, a literal `"%"` is written as `"%%"` (see <<variables>>).
 
 
 Each record MUST contain the following elements unless otherwise specified.
@@ -896,7 +917,7 @@ A value of empty or `"@"` indicates the root of the applied host and domain. In 
 
 When used in a template definition, the value MUST conform to the `dc-host-tmpl` syntax (see <<terminology>>). +
 
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>) or be empty.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be empty.
 --
 
 [newline=true]
@@ -915,7 +936,7 @@ A value of empty or `"@"` indicates the root of the applied host and domain. +
 
 When used in a template definition, the value MUST conform to the `dc-host-tmpl` syntax (see <<terminology>>). +
 
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>) or be empty.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) or be empty.
 --
 
 [newline=true]
@@ -930,9 +951,7 @@ The pointsTo location for A, AAAA, CNAME, NS and MX records. +
 
 When used in a template definition, the value MUST conform to the `"dc-pointsto-tmpl"` syntax for `"CNAME"`/`"MX"` and to the `"dc-pointsto-nat-tmpl"` syntax for A/AAAA/NS (see <<terminology>>). +
 
-For `"CNAME"`, `"MX"` and `"NS"` records the resolved value is a domain name and MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
-
-After variable substitution, the resolved value MUST conform to the presentation format of the corresponding resource record type.
+After variable substitution, the resolved value for `"CNAME"`, `"MX"` and `"NS"` records MUST conform to the `dc-dns-name` syntax (see <<terminology>>) and MUST be treated as fully qualified, whether or not it ends with a `"."`. For `"A"` and `"AAAA"` records it MUST conform to the presentation format of the record type.
 --
 
 [newline=true]
@@ -951,9 +970,9 @@ When used in a template definition, the value MUST conform to the `dc-ttl-tmpl` 
 
 After variable substitution, the resolved value MUST conform to the `dc-ttl-value` syntax.
 
-This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider SHOULD NOT reject template application because of invalid value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
+This value, no matter if variable or constant, is understood as "best effort" by DNS Provider and MAY be limited or adjusted by local policy at runtime or during template onboarding, like applying a certain minimum or maximum value of TTL or an enumeration of TTL values supported by the DNS Provider. The DNS Provider MUST reject template application if the value does not conform to the syntax, but SHOULD NOT reject it because of an unsupported value, rather pick the nearest supported value or a default, in order to avoid necessity of per provider adjustment to the application flow.
 
-Records forming the same RRset (i.e., sharing `"host"`/`"name"` and record type) SHOULD be given the same `"ttl"` value in the template definition, since <<RFC2181>> Section 5.2 requires all resource records in an RRset to share a single TTL.
+Records forming the same RRset (i.e., sharing owner name and record type) SHOULD be given the same `"ttl"` value in the template definition, since <<RFC2181>> Section 5.2 requires all resource records in an RRset to share a single TTL.
 
 Support of variables in this field is OPTIONAL for DNS Provider.
 --
@@ -966,11 +985,13 @@ Support of variables in this field is OPTIONAL for DNS Provider.
 JSON key::: `"data"`
 Type::: `"String"`
 
-For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted even if space character is present in the value.
+The value is parsed after variable substitution. For TXT record `"data"` contains TXT-DATA <<RFC1035>> in presentation format. For a single `"<character-string>"` the heading and trailing `"` character MAY be omitted. A value that does not start with `"` is always a single `"<character-string>"`: spaces and `"` characters in it are literal, and escapes are decoded as in the quoted form. The DNS Provider MUST split a string longer than 255 octets into several strings.
 
-`"data"` MUST NOT be present in a template record for any Fully Specified or Computed Record Type, which use type-specific data fields defined in this specification.
+`"data"` is not defined for any other Fully Specified or Computed Record Type, which use type-specific data fields, and is ignored there (see <<template-record-extensibility>>).
 
 For a Generic Record Type, this field contains the canonical presentation format of the record, following <<RFC3597>> generic or type-specific encoding.
+
+The value MUST conform to the `template-string` syntax (see <<terminology>>).
 --
 
 [newline=true]
@@ -981,7 +1002,7 @@ For a Generic Record Type, this field contains the canonical presentation format
 JSON key::: `"txtConflictMatchingMode"`
 Type::: `"String"`
 
-Describes how conflicts on the TXT record are detected. Possible values are
+(OPTIONAL) Describes how conflicts on the TXT record are detected. Possible values are
 None, All, or Prefix. <<conflict-detection, See below>>. +
 
 The value MUST conform to the `dc-txt-conflict-mode` syntax (see <<terminology>>). +
@@ -997,9 +1018,9 @@ If omitted, the value MUST be assumed to be `"None"`.
 JSON key::: `"txtConflictMatchingPrefix"`
 Type::: `"String"`
 
-The prefix to detect conflicts when txtConflict-MatchingMode is `"Prefix"`. <<conflict-detection, See below>>. +
+(REQUIRED when `"txtConflictMatchingMode"` is `"Prefix"`) The prefix to detect conflicts. <<conflict-detection, See below>>. +
 
-The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>).
+The value MUST conform to the `dc-conflict-prefix` syntax (see <<terminology>>). It is not subject to variable substitution, and a `"%"` in it is literal.
 --
 
 [newline=true]
@@ -1079,6 +1100,8 @@ Type::: `"String"`
 The symbolic service name for the SRV record. +
 
 The value MUST conform to the `dc-srv-service` syntax (see <<terminology>>).
+
+Note: There are known usages of SRV records with service names longer than the 15 characters allowed by <<RFC6335>>, and templates containing them. Implementations MAY therefore relax this limit up to the maximum length of a DNS label (63 octets, including the underscore).
 --
 
 [newline=true]
@@ -1089,13 +1112,11 @@ The value MUST conform to the `dc-srv-service` syntax (see <<terminology>>).
 JSON key::: `"target"`
 Type::: `"String"`
 
-The target hostname for the SRV record as defined in Section 3.1 of <<RFC2782>>. +
+The target hostname for the SRV record as defined in <<RFC2782>>. +
 
 When used in a template definition, the value MUST conform to the `dc-pointsto-tmpl` syntax (see <<terminology>>), or be the single label `"."` to indicate that the service is not available. +
 
-The resolved value MUST be treated as fully qualified, whether or not it ends with a `"."`. It MUST NOT be interpreted relative to the applied host and domain. +
-
-After variable substitution, the resolved value MUST conform to the `domain-name` syntax (see <<terminology>>), or be `"."`.
+After variable substitution, the resolved value MUST conform to the `dc-dns-name` syntax (see <<terminology>>) and MUST be treated as fully qualified, whether or not it ends with a `"."`.
 --
 
 [newline=true]
@@ -1107,9 +1128,11 @@ JSON key::: `"spfRules"`
 Type::: `"String"`
 
 These are desired rules for the SPF TXT record. These rules SHOULD be merged with other SPFM records into final SPF TXT record. See <<spf-record-merging>>.
-The value MUST contain only mechanism and modifier terms as defined in <<RFC7208>> Section 5,
-excluding the version prefix (`"v=spf1"`) and the terminating `"all"` qualifier.
-The DNS Provider MUST validate the syntax before merging.
+When used in a template definition, the value MUST conform to the `template-string` syntax (see <<terminology>>).
+
+After variable substitution, the value MUST consist of one or more mechanism and modifier terms as defined in <<RFC7208>> Sections 5 and 6,
+excluding the version prefix (`"v=spf1"`), any `"all"` term and the `"redirect="` modifier. It MUST NOT contain more than one `"exp="` modifier. Unknown modifiers are allowed.
+The DNS Provider MUST validate the resolved value before merging and MUST reject template application if it is not valid.
 --
 
 [newline=true]
@@ -1131,7 +1154,7 @@ The following table lists the fields that are defined for each record type by th
 
 [cols=",",options="header",title="Fields per record type"]
 |=======================================================================
-|Type|Required fields
+|Type|Defined fields
 
 |`"A"`|`"host"`, `"pointsTo"`, `"ttl"`
 
@@ -1161,15 +1184,15 @@ The set of template record fields defined above MAY be extended. Record field na
 - unprefixed names are reserved for this specification and for future standards-track extensions that normatively require this document as their base
 - names beginning with `"vnd."` are reserved for vendor-specific and private use. 
 
-Every record field name MUST conform to the `dc-record-field` syntax (see <<terminology>>).
+Every record field name MUST conform to the `dc-record-field` syntax (see <<terminology>>). A template with a non-conforming field name is invalid and MUST be rejected.
 
 Record fields fall into two categories. Protocol-level fields — `"type"`, `"groupId"`, `"essential"` and `"crit"` — are defined by this protocol and are applicable to a record irrespective of its `"type"`. Because such a field must carry the same meaning for every record type, unprefixed protocol-level field names are coordinated through the IANA "Domain Connect Protocol-Level Record Fields" registry (see <<iana-record-fields>>). All remaining fields are type-specific: they carry the RDATA of a particular record type or are otherwise meaningful only for certain types.
 
 The two categories MUST NOT collide. A protocol-level field name, being valid for every record type, MUST NOT reuse a name already used as a type-specific field by any record type, and a specification defining type-specific fields MUST NOT reuse a name registered as protocol-level (see <<iana-record-fields>>).
 
-An implementation MUST ignore any record field it does not recognize, and MUST ignore any recognized field that is not defined for the record's type. The mere presence of such a field MUST NOT cause the record or the template to be rejected.
+An implementation MUST ignore any other record field it does not recognize, and MUST ignore any recognized field that is not defined for the record's type. The mere presence of such a field MUST NOT cause the record or the template to be rejected.
 
-The `"crit"` record field (see <<record-crit>>) overrides this default for the fields it lists: if an implementation does not understand and cannot process one or more of those fields, it MUST reject the template and MUST NOT apply it. Rejection applies to the template as a whole, not only to the record carrying the `"crit"` field, because a partially applied template would leave the service configured incorrectly. A listed name that does not correspond to a field present in the record is by definition understood.
+The `"crit"` record field (see <<record-crit>>) overrides this default for the fields it lists: if an implementation does not understand and cannot process one or more of those fields, it MUST reject the template and MUST NOT apply it. Rejection applies to the template as a whole, not only to the record carrying the `"crit"` field, because a partially applied template would leave the service configured incorrectly. For the same reason, the check covers every record of the template, including records excluded by group filtering (see <<group-filtering>>). A listed name that does not correspond to a field present in the record is by definition understood.
 
 An example of vendor-specific record fields and a record-level `"crit"` field is given in <<example-vendor-extensions>>.
 
@@ -1215,6 +1238,7 @@ dc-pubkey-kv      =  ( "p" "=" dc-frag-index )
                    / ( "d" "=" dc-frag-data )
                    / ( "a" "=" dc-alg-id )
                    / ( "t" "=" dc-key-type )
+                   / ( dc-ext-key "=" dc-ext-value )
 
 dc-frag-index     =  1*DIGIT
                    ; positive decimal integer;
@@ -1228,6 +1252,11 @@ dc-alg-id         =  1*( ALPHA / DIGIT / "-" )
 dc-key-type       =  1*( ALPHA / DIGIT / "-" )
                    ; public key format identifier;
                    ; used for t=
+dc-ext-key        =  1*( ALPHA / DIGIT / "-" / "_" )
+                   ; any key other than p, d, a and t;
+                   ; ignored by the DNS Provider
+dc-ext-value      =  *( %x20-2B / %x2D-7E )
+                   ; printable ASCII except ","
 ----
 
 Properties of the public key TXT record:
@@ -1756,6 +1785,8 @@ This is the URL, where the user agent is directed to apply a template to a dns z
 
 For `"properties"` and `"extensions"` name/value pairs, parameter names and values MUST be URL-decoded (percent-decoded per <<RFC3986>>) before processing.
 
+If the value syntax defined below for a parameter does not allow an empty value, the DNS Provider MUST treat the parameter as not supplied when its value is empty. An empty value of a variable in `"properties"` is a supplied value.
+
 URI template parameters of the apply call in the sync flow:
 
 [newline=true]
@@ -1815,7 +1846,7 @@ Request Parameter::: `"host"`
 
 (OPTIONAL) The host name of the Sub Domain within the zone identified by `"domain"`. +
 
-When present, the value MUST be a single name conforming to `domain-name` (see <<terminology>>) or an empty string.
+When present, the value MUST be a single name conforming to `dc-dns-name` (see <<terminology>>), without a `"*"` label or a trailing `"."`, or an empty string.
 --
 
 [newline=true]
@@ -1931,7 +1962,7 @@ Request Parameter::: `"key"`
 
 (OPTIONAL) The DNS host label within the `syncPubKeyDomain` at which the public key TXT record is published. +
 
-The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either a plain ACE-form label or an RFC 8552 underscore-prefixed label. +
+The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either an A-label, an NR-LDH label or an RFC 8552 underscore-prefixed label. +
 
 See the <<signing-procedure>> below.
 --
@@ -1977,7 +2008,7 @@ Signing the query string is OPTIONAL for templates that do not specify `"syncPub
 The Service Provider MUST generate the digital signature as follows:
 
 . Construct the canonical input string:
-  .. Take all apply parameters except `"sig"` and `"key"`.
+  .. Take all apply parameters except `"sig"` and `"key"`, including those with an empty value.
   .. URL-encode each parameter name and value per <<RFC3986>>.
   .. Sort the parameters in ascending lexicographic order of the URL-encoded parameter name.
   .. Concatenate them as `name=value` pairs joined by `"&"`.
@@ -2049,9 +2080,9 @@ Upon receiving a Template Apply Request for a template whose `"syncPubKeyDomain"
 
 . Check for required parameters — The request MUST carry both `"sig"` and `"key"` parameters.
 . Retrieve the public key — Query DNS for TXT records at the host formed by prepending the `"key"` parameter value as a label to `"syncPubKeyDomain"` (see <<pubkey-publication>>). If no such records are found, the processing fails.
-. Reassemble key fragments — Collect all TXT records at that host, parse each as a `"dc-pubkey-record"`, and concatenate the `"d"` values in ascending order of `"p"` to obtain the complete encoded public key.
-. Determine algorithm and key format — Read the `"a"` and `"t"` fields. If absent, assume `"RS256"` and `"x509"` respectively.
-. Decode the public key - decode the key from Base64 encoding and key format indicated by `"t"`. 
+. Reassemble key fragments — Collect all TXT records at that host, parse each as a `"dc-pubkey-record"`, ignoring any key other than `"p"`, `"d"`, `"a"` and `"t"` and any record that does not conform to this rule or does not contain exactly one `"p"` and one `"d"`, and concatenate the `"d"` values in ascending order of `"p"` to obtain the complete encoded public key.
+. Determine algorithm and key format — Read the `"a"` and `"t"` fields. If absent, assume `"RS256"` and `"x509"` respectively. If the DNS Provider does not support the algorithm or the key format, the processing fails.
+. Decode the public key - decode the key from Base64 encoding and key format indicated by `"t"`. If the result is not exactly one complete key, e.g. because a fragment is missing or was ignored, the processing fails.
 . Construct the canonical input string — Remove the `"sig"` and `"key"` key/value pairs from the received query string without reordering or re-encoding the remaining of the query string. If the canonical string needs to be reconstructed from individual parameters (what is not RECOMMENDED), the same construction steps as the signing procedure MUST be followed (see <<signing-procedure>>).
 . Verify the signature — URL-decode then base64-decode per <<RFC4648>> the `"sig"` parameter value, and verify the signature against the input string using the retrieved public key and identified algorithm.
 
@@ -2111,7 +2142,11 @@ To minimize delays caused by DNS resolver caching, it is RECOMMENDED that the Se
 ==== Variable Syntax
 Variable expressions are the parameterized parts of a Domain Connect Template. Each expression contains one variable specifier (which can be either a named variable or a special variable `"@"`) that is replaced with a value during template application.
 
-Variable expressions MUST conform to `"variable-expression"` syntax (see <<terminology>>).
+Variable expressions MUST conform to `"variable-expression"` syntax (see <<terminology>>). Variable names are case-sensitive.
+
+A template field that permits variables, and for which this document defines no more specific syntax (i.e., `"data"` and `"spfRules"`), MUST conform to `template-string` (see <<terminology>>). Within such a field, a literal `"%"` is written as `"%%"` (`escaped-percent`). Any other `"%"` that is not part of a `named-variable` makes the template invalid. A DNS Provider MUST NOT apply an invalid template.
+
+For example, `"spfRules": "exists:%%{i}._spf.example"` resolves to `exists:%{i}._spf.example`.
 
 [[special-variables]]
 ==== Special and Built-In Variables
@@ -2124,10 +2159,10 @@ There are three Built-In variables:
 
 For example, with the query string "domain=example.com&host=", `"%fqdn%"` in a template would be "example.com", and with "domain=example.com&host=sub1", `"%fqdn%"` in a template would be "sub1.example.com".
 
-The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute.
+The `"@"` variable has special meaning, and can be used in the `"host"`/`"name"` field or in the `"pointsTo"` or `"target"` field in isolation. For the `"host"`/`"name"`, `"pointsTo"` and `"target"` fields it is a shortcut for the value `"%fqdn%."`. The trailing dot here is equal to the DNS master file notation <<RFC1035>>, which indicates the value is absolute. In the other fields defined in this document, `"@"` is not a variable and is left as is.
 For some record types, like `"A"` or `"AAAA"` usage of `"@"` in pointsTo would not render a valid IP address, therefore MUST NOT be used. Likewise in `"NS"` record types it would render a circular delegation therefore MUST NOT be used.
 
-Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>). These names are reserved for protocol use.
+Aside from the built-in variables above and `"@"`, a template `variable-name` MUST NOT collide with any reserved apply parameter name — the `dc-predefined-param` names or names beginning with a reserved extension prefix (`"dc."`, `"vnd."`) (see <<terminology>>), compared case-insensitively. These names are reserved for protocol use.
 
 [[variable-substitution]]
 === Variable substitution
@@ -2148,9 +2183,9 @@ Only active records (as determined by group filtering, see <<group-filtering>>) 
 
 Variables are only allowed in template fields of type string, therefore the input field values from the template MUST be decoded from JSON string encoding before variable substitution.
 
-Variables are replaced in the template fields in the order they are found. If a variable is not found in the input, the processing MUST fail. After a variable is replaced, only the remaining string is used for further variable substitution.
+Variables and escaped percent signs are replaced in the template fields in the order they are found. Each `escaped-percent` is replaced by a single `"%"`. If a variable is not found in the input, the processing MUST fail. After a variable is replaced, only the remaining string is used for further variable substitution.
 
-The result of the processing MAY still contain strings containing variable expressions coming from Input Values of variable substitution. The processing MUST NOT fail in this case, and the variable expressions MUST be left as is without any further processing.
+The result of the processing MAY still contain strings containing variable expressions and `"%%"` sequences coming from Input Values of variable substitution. The processing MUST NOT fail in this case, and the variable expressions and `"%%"` sequences MUST be left as is without any further processing.
 
 The DNS Provider MUST ignore any request parameter not referenced in the template.
 
@@ -2167,11 +2202,13 @@ After variable substitution, each template record's `"host"` or `"name"` field v
 
 ==== Processing
 
-If the rendered template field value is `"@"` or empty, it resolves to the root of the applied scope — equivalent to the fully qualified `"[host.]domain."`.
+If the template field value is `"@"`, or the rendered value is empty, it resolves to the root of the applied scope — equivalent to the fully qualified `"[host.]domain."`. If the rendered value is `"@"` as the result of a variable value, the DNS Provider MUST reject template application.
 
 If the rendered template field value ends with a `"."` (trailing dot), it is treated as an absolute DNS name and used as-is, without further qualification.
 
 Otherwise, the rendered value is treated as relative and prepended as a label to the fully qualified `"[host.]domain"` formed by the apply parameters.
+
+For an SRV record, the `"service"` and `"protocol"` values are then prepended as labels to the resulting name, forming the owner name `"_service._proto.name"` as defined in <<RFC2782>>.
 
 ==== Examples of host processing
 
@@ -2231,7 +2268,7 @@ bar.example.com.        1800 IN A 192.0.2.1
 
 The challenge with SPF <<RFC7208, RFC 7208>> records and Domain Connect is that an individual service might recommend an SPF record. If only one service were active, this would be accurate. But with several services together only the DNS Provider is able to determine the valid shape of a SPF TXT record.
 
-One solution to this problem is to merge all related records. At the highest level, this means taking everything between the `"v=spf1"` and the `"all"` from each of the records and merging them together, terminating with a hard-coded modifier on `"all"` at the end.  For an SPF record to fulfill its purpose of protection against malicious email delivery, it is RECOMMENDED to use a fixed modifier `"~"` advising lower rating of the messages from other sources not specified in SPF, however DNS Provider MAY set this modifier at their own discretion and according to the current best practice. 
+One solution to this problem is to merge all related records. At the highest level, this means taking everything between the `"v=spf1"` and the `"all"` from each of the records and merging them together, terminating with a single `"all"` term at the end. The DNS Provider SHOULD keep the `"all"` term of the existing SPF TXT record. If there is none, for an SPF record to fulfill its purpose of protection against malicious email delivery, it is RECOMMENDED to use the modifier `"~"` advising lower rating of the messages from other sources not specified in SPF, however DNS Provider MAY set this modifier at their own discretion and according to the current best practice. 
 
 ----
 @ TXT v=spf1 include:spf.mailer1.example include:_spf.newsletter.exam
@@ -2251,15 +2288,21 @@ There are advantages and disadvantages to both approaches.  SPF records have a l
 The implementation would be left to the DNS Provider, but to facilitate this SPF records SHOULD NOT be included in templates.  Instead, a Computed Record Type (see <<terminology>>) is introduced in the template called `"SPFM"`. This has the following attribute:
 
 `"spfRules"`::
-Determines the desired rules, basically everything but leading "v=spf1" and trailing `"all"` rule -  see: <<template-record, SPF Rules>>
+Determines the desired rules -  see: <<template-record, SPF Rules>>
 
-When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record. In case several sources specify the same rule with a different policy DNS Provider SHOULD apply the least restrictive one as a result. `"soft failure"` SHOULD be preferred over `"hard failure"`, `"neutral"` SHOULD be preferred over `"soft failure"`.
+When a template containing an `"SPFM"` record is applied or removed, the DNS Provider recalculates the SPF TXT record on the host of that record by merging the `"spfRules"` of all applied `"SPFM"` records for that host with the rules of the existing SPF TXT record. Rules contributed only by a removed or replaced template MUST NOT be carried over from the existing SPF TXT record. If no rules are left after a template is removed, the DNS Provider MUST remove the SPF TXT record, unless it existed before the templates were applied.
 
-DNS Provider SHOULD also allow the end user to modify the SPF record after merging.
+Rules of the existing SPF TXT record that were merged in from a template count as rules of that template. All other rules, including those added or changed by the user, are the record's own. A DNS Provider not maintaining applied template state treats all rules of the existing record as the record's own. The rules are merged as follows:
+
+* Two terms specify the same rule if they are equal apart from the qualifier, compared case-insensitively except for macro letters. A missing qualifier is equivalent to `"+"`. The same rule is included only once.
+* The record's own rules MUST be retained, also when a template contributing the same rule is removed, and MUST take precedence, including the qualifier, over the same rule from a template. They MUST be placed before the template rules, in their existing order, and SHOULD keep their text.
+* If several templates specify the same rule with different qualifiers, the most restrictive one SHOULD be applied, in the order `"-"`, `"~"`, `"?"`, `"+"`.
+
+DNS Provider SHOULD also allow the end user to modify the SPF record after merging. The next recalculation does not restore the record's own rules deleted by the user, but merges in again the rules of templates that are still applied.
 
 Due to merging step in between, the resulting SPF TXT records are considered non-essential. That means the user may decide to override the final calculated value or remove the whole SPF record. This action MUST NOT lead to removal of any related templates in conflict detection and template integrity routines if implemented by the DNS Provider.
 
-If the existing TXT record makes the merging operation not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX.
+Merging is not possible if there is more than one SPF TXT record on the host, if the existing one contains a `"redirect="` modifier or an invalid term, or if the existing or the merged one contains more than one `"exp="` modifier. A missing `"all"` term, or one that is not the last term, does not prevent merging. If merging is not possible, the DNS Provider MUST handle this situation the same way as a conflict and either let the end-user resolve it in the UX or abort the operation.
 
 Service Providers MUST NOT check content of TXT SPF record for an exact match, as it might be strongly influenced by the DNS Provider merging strategy and user actions.
 
@@ -2273,7 +2316,7 @@ DNS Providers MAY choose to maintain state inside records in DNS indicating the 
 
 A DNS Provider that maintains this state may be able to provide an improved experience for users, telling them the services enabled. They also may be able to have more advanced handling of conflicts and assure integrity of applied template instances. 
 
-A template instance is identified by the pair `"domain"` and `"host"` where the template has been applied. Therefore, the same template MUST be able to be applied more than once to the same DNS zone identified by `"domain"`, as long as the value of `"host"` parameter differs. Applying the same template again with the same `"host"` replaces the previous instance: its records are removed and the records of the new instance are written, unless the rules of <<multi-instance,format=title>> or <<group-filtering,format=title>> apply. A DNS Provider MAY implement this as an in-place update, provided the resulting zone content and template state are the same as removing and then applying.
+A template instance is identified by the pair `"domain"` and `"host"` where the template has been applied. Therefore, the same template MUST be able to be applied more than once to the same DNS zone identified by `"domain"`, as long as the value of `"host"` parameter differs. Applying the same template again with the same `"host"` replaces the previous instance: its records are removed (see <<calc-conflict-resolution>>) and the records of the new instance are written, unless the rules of <<multi-instance,format=title>> or <<group-filtering,format=title>> apply. A DNS Provider MAY implement this as an in-place update, provided the resulting zone content and template state are the same as removing and then applying.
 
 Manual changes made by the user at the DNS Provider MAY also trigger conflict detection against applied templates in order to maintain integrity.
 
@@ -2312,9 +2355,9 @@ Before variable substitution and any further processing, the DNS Provider MUST d
 . A record with a `"groupId"` field is active if and only if its `"groupId"` value appears in the list supplied as the `"groupId"` apply parameter. Matching is case-sensitive and exact.
 . If no `"groupId"` parameter is supplied in the apply request, all records are active irrespective of whether they carry a `"groupId"`.
 
-Only active records MUST be subject to variable substitution, conflict detection, and zone write operations.  Inactive records MUST be excluded from all template processing steps and MUST NOT be written to the zone.
+Only active records MUST be subject to variable substitution, conflict detection, and zone write operations.  Apart from the `"crit"` check (see <<template-record-extensibility>>), inactive records MUST be excluded from all template processing steps and MUST NOT be written to the zone.
 
-If the `"groupId"` parameter is supplied but no record in the template carries a `"groupId"` that matches any of the specified identifiers (i.e., the active record set consists solely of ungrouped records or is empty), the DNS Provider MUST return an error and MUST NOT make any changes to the zone.
+If the `"groupId"` parameter is supplied but no record in the template carries a `"groupId"` that matches any of the specified identifiers (i.e., the active record set consists solely of ungrouped records or is empty), the DNS Provider MUST return an error and MUST NOT make any changes to the zone. If at least one identifier matches, the DNS Provider MUST ignore the identifiers that match no record.
 
 ==== Group Filtering and Template State
 
@@ -2325,16 +2368,16 @@ Consequently, for DNS Providers that maintain applied template state, an existin
 [[conflict-detection]]
 === Conflict Detection
 
-Conflict detection is performed by the DNS Provider prior to template application.  The rules below ensure predictable conflict resolution between DNS Providers.  Each rule applies to records on the same host, unless otherwise specified.
+Conflict detection is performed by the DNS Provider prior to template application.  The rules below ensure predictable conflict resolution between DNS Providers.  Each rule applies to records on the same host, i.e., with the same owner name (see <<host-name-rendering>>), unless otherwise specified.
 
-* A CNAME record conflicts with any other record on the same host, including another CNAME, and any existing records conflict with a CNAME.
+* A CNAME record conflicts with any other record on the same host, including another CNAME, and any existing records conflict with a CNAME.  RRSIG, NSEC and KEY records are exempt, as they can coexist with a CNAME (see <<RFC4035>> Section 2.5).
 * An NS record conflicts with all other records on the same host, and with any record whose host is subordinate to the NS host.  For example, an NS record for `"foo"` conflicts with any record at `"foo"`, `"www.foo"`, `"bar.foo"`, etc.  Conversely, any other record type conflicts with NS records in the same manner.
 * MX and SRV records conflict with any other record of the same type on the same host.
 * A and AAAA records conflict with any other A or AAAA record on the same host, to avoid IPv4 and IPv6 addresses pointing to different services.
 * TXT record conflict detection is governed by the `"txtConflictMatchingMode"` property of the template record:
 ** `"None"` — the record does not conflict with any other TXT record.  This is the default.
 ** `"All"` — the record conflicts with any other TXT record on the same host.
-** `"Prefix"` — the record conflicts with any other TXT record on the same host whose value starts with `"txtConflictMatchingPrefix"`.
+** `"Prefix"` — the record conflicts with any other TXT record on the same host whose value, i.e., the concatenation of its strings, starts with `"txtConflictMatchingPrefix"`.
 
 Note: A DNS Provider MUST also check the applicability of all generated records to the target DNS zone against constraints imposed by the DNS protocol itself, such as the coexistence rules of <<RFC2181>>, as well as any other local capabilities, limits or policies.
 
@@ -2357,7 +2400,7 @@ This processing is only REQUIRED for DNS Providers that maintain applied templat
 
 A template record is considered essential when it MUST be present and remain consistent with the applied template for the entire lifetime of the service. The essential property of a template record controls this behavior and MUST be set to `"Always"` (the default) for such records.
 
-A DNS Provider that maintains applied template state MUST treat an attempt of removal or modification of such an essential record as a conflict indicator, and MUST require the full template to be removed or abort.
+A DNS Provider that maintains applied template state MUST treat an attempt of removal or modification of such an essential record, other than by <<spf-record-merging,format=title>>, as a conflict indicator, and MUST require the full template to be removed or abort.
 
 Records with `"essential=OnApply"` MUST be applied when the template is first applied, but MAY be subsequently removed or altered — by the user or through the application of another template — without triggering conflict or removal of the owning template.
 
@@ -2366,6 +2409,8 @@ Records with `"essential=OnApply"` MUST be applied when the template is first ap
 
 A resolved template record that is byte-identical to a resource record already present in the target zone — same owner name, type, class and RDATA — MUST NOT be treated as a conflict, regardless of the conflict-detection rules above. Instead of removing the existing record or the whole template, the DNS Provider applies the new template on top of it, so that the record is now shared between the existing configuration and the newly applied template.
 
+The shared record SHOULD keep its existing TTL, subject to the RRset TTL reconciliation in <<steps-to-apply>>. Records removed in the same application, e.g. with a replaced template instance or under <<group-filtering,format=title>>, do not count as already present and are written again with the TTL from the template.
+
 Whether a second, byte-identical copy of the record is stored in DNS Provider's system, or the duplicate is skipped so that a single record remains, is left to the DNS Provider and the capabilities of its underlying DNS software. Both behaviors are conformant - the observable DNS response MUST be equivalent in either case and contain only a single resource record.
 
 [[calc-conflict-resolution]]
@@ -2373,7 +2418,7 @@ Whether a second, byte-identical copy of the record is stored in DNS Provider's 
 
 A DNS Provider not maintaining applied template state, applying a template whose records conflict with any existing record in the zone MUST remove all those conflicting records.
 
-When a DNS Provider maintains applied template state, applying a template whose records conflict with records written by a previously applied template MUST cause the conflicting prior template to be removed in its entirety, unless a conflicting record is explicitly marked as non essential and eligible for removal. As an example: if template T1 wrote records A and B, and template T2 is applied with records B and C, record B conflicts, and T1 is removed together with all its records before T2 is applied. Where such a provider shares a single record between more than one applied template instance (see <<identical-records>>), it MUST retain that record until the last instance referencing it is removed, and MUST remove it only when no remaining instance still requires it.
+When a DNS Provider maintains applied template state, applying a template whose records conflict with records written by a previously applied template MUST cause the conflicting prior template to be removed in its entirety, unless a conflicting record is explicitly marked as non essential and eligible for removal. As an example: if template T1 wrote records A and B, and template T2 is applied with records B and C, record B conflicts, and T1 is removed together with all its records before T2 is applied. Where such a provider shares a single record between more than one applied template instance (see <<identical-records>>), it MUST retain that record until the last instance referencing it is removed, and MUST remove it only when no remaining instance still requires it. A shared record that did not originate from a template instance MUST be retained when the instances sharing it are removed, unless the record itself conflicts.
 
 [[user_authorization_of_changes]]
 === User Authorization of Changes
@@ -3010,6 +3055,31 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
+- Clarified that a record which existed independently of any template is retained when the templates sharing it are removed.
+- Clarified the TTL of identical records and their handling when a template is re-applied.
+- Exempted RRSIG, NSEC and KEY records from the CNAME conflict rule.
+- Defined the owner name of SRV records and clarified that conflict detection compares owner names.
+- Clarified that the record-level `"crit"` field is checked on all records, including those excluded by group filtering.
+- Clarified that unknown `"groupId"` values are ignored when at least one value matches.
+- Defined the handling of empty apply parameter and variable values.
+- Clarified that an empty `"syncRedirectDomain"` is equivalent to the property not being set.
+- Corrected the `dc-key-label` syntax to accept NR-LDH labels.
+- Clarified signature verification for malformed public key records, unknown keys in these records, and unsupported algorithms or key formats.
+- Disallowed leading zeros in TTL, priority, weight and port values.
+- Clarified that only syntactically valid TTL values are adjusted instead of rejected.
+- Aligned `dc-srv-service` with the service name syntax of <<RFC6335>>, with a note on longer names in use.
+- Allowed any underscore-prefixed protocol name in `dc-srv-protocol`.
+- Added `dc-dns-name` to <<terminology,format=title>> for names in template records and the `"host"` apply parameter, allowing underscores and, in records, wildcards.
+- Disallowed single-label names in `"domain"`, `"syncPubKeyDomain"` and `"syncRedirectDomain"`.
+- Clarified the case handling and comparison of internationalized domain names.
+- Clarified the permitted content of `"spfRules"` and its validation after variable substitution.
+- Specified in <<spf-record-merging,format=title>> how SPF terms are compared and merged, when merging is not possible, and how the rules of the existing record and user changes are treated. The most restrictive qualifier now wins between templates, and the existing record wins over templates.
+- Clarified when `"txtConflictMatchingMode"` and `"txtConflictMatchingPrefix"` are required, and allowed spaces in the prefix.
+- Clarified that `"data"` is ignored on record types that do not use it, and that non-conforming template property and record field names make a template invalid.
+- Clarified parsing of TXT `"data"`, splitting of long strings, prefix matching on multi-string TXT records, and that `"@"` is not a variable in `"data"`.
+- Clarified the case sensitivity of variable names.
+- Clarified that `"@"` as a variable value is not allowed in `"host"` and `"name"`.
+- Defined `"%%"` as an escape for a literal `"%"` in template fields.
 
 [toc=exclude,numbered=false]
 === Change from draft-ietf-dconn-domainconnect-03 to -04
@@ -3141,6 +3211,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 * [[[RFC6838,RFC 6838]]] Freed, N., Klensin, J., and T. Hansen, "Media Type Specifications and Registration Procedures", IETF, DOI 10.17487/RFC6838, BCP 13, RFC 6838, January 2013, <https://www.rfc-editor.org/info/rfc6838>.
 * [[[RFC9110,RFC 9110]]] Fielding, R., Nottingham, M., and J. Reschke, "HTTP Semantics", IETF, STD 97, DOI 10.17487/RFC9110, BCP 97, RFC 9110, June 2022, <https://www.rfc-editor.org/info/rfc9110>.
 * [[[RFC2181,RFC 2181]]] Elz, R. and R. Bush, "Clarifications to the DNS Specification", IETF, DOI 10.17487/RFC2181, RFC 2181, July 1997, <https://www.rfc-editor.org/info/rfc2181>.
+* [[[RFC4035,RFC 4035]]] Arends, R., Austein, R., Larson, M., Massey, D., and S. Rose, "Protocol Modifications for the DNS Security Extensions", IETF, DOI 10.17487/RFC4035, RFC 4035, March 2005, <https://www.rfc-editor.org/info/rfc4035>.
 
 [bibliography,normative=false]
 == Informative References
