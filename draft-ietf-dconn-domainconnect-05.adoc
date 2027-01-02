@@ -108,7 +108,7 @@ The following definitions and rules are imported normatively from other document
 [unordered]
 `"a-label"`:: "A-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
 `"u-label"`:: "U-label" as defined in Section 2.3.2.1 of <<RFC5890>>.
-`"ldh-label"`:: "LDH Label" as defined in Section 2.3.1 of <<RFC5890>>.
+`"nr-ldh-label"`:: "NR-LDH Label" as defined in Section 2.3.2.2. of <<RFC5890>>.
 `"domain-name"`:: "Internationalized Domain Name" as defined in Section 2.3.2.3. of <<RFC5890>>.
 `"state"`:: "state" as defined in Appendix A. Section A5 of <<RFC6749>>.
 `"redirect_uri"`:: "redirect_uri" as defined in Appendix A, Section A.6 of <<RFC6749>>.
@@ -190,8 +190,8 @@ dc-underscore-label =  "_" 1*( ALPHA / DIGIT / "-" )
                     ; RFC 8552 underscore-prefixed DNS label,
                     ; max 63 octets total
 
-dc-key-label   =  ldh-label / dc-underscore-label
-                ; LDH label or RFC 8552 underscore label;
+dc-key-label   =  a-label / nr-ldh-label / dc-underscore-label
+                ; plain, ACE or RFC 8552 underscore label;
                 ; used for the key parameter
 
 dc-pubkey-domain    =  *( dc-underscore-label "." ) domain-name
@@ -1937,7 +1937,7 @@ Request Parameter::: `"key"`
 
 (OPTIONAL) The DNS host label within the `syncPubKeyDomain` at which the public key TXT record is published. +
 
-The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either an LDH label or an RFC 8552 underscore-prefixed label. +
+The value MUST conform to the `dc-key-label` syntax (see <<terminology>>): a single DNS label, either an A-label, an NR-LDH label or an RFC 8552 underscore-prefixed label. +
 
 See the <<signing-procedure>> below.
 --
@@ -3016,7 +3016,7 @@ The authors wish to thank the following persons for their feedback and suggestio
 === Change from draft-ietf-dconn-domainconnect-04 to -05
 - Clarified that SPF merging drops rules contributed only by a removed or replaced template.
 - Clarified that a group-filtered apply also replaces previously written records without `"groupId"`.
-- Corrected the `dc-key-label` syntax to accept any LDH label.
+- Corrected the `dc-key-label` syntax to accept NR-LDH labels.
 - Clarified signature verification for malformed public key records, unknown keys in these records, and unsupported algorithms or key formats.
 
 [toc=exclude,numbered=false]
