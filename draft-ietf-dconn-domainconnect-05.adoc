@@ -111,10 +111,8 @@ The following definitions and rules are imported normatively from other document
 `"ldh-label"`:: "NR-LDH Label" as defined in Section 2.3.2.2. of <<RFC5890>>.
 `"domain-name"`:: "Internationalized Domain Name" as defined in Section 2.3.2.3. of <<RFC5890>>.
 `"state"`:: "state" as defined in Appendix A. Section A5 of <<RFC6749>>.
-`"redirect_uri"`:: "redirect_uri" as defined in Appendix A, Section A.6 of <<RFC6749>>.
 `"unicode-assignable"`:: "Unicode Assignables" as defined in Section 4.3 of <<RFC9839>>.
 `"JSON number"`:: "number" as defined in Section 6 of <<RFC8259>>.
-`"srv-rdata"`:: SRV RDATA fields as defined in Section 3.1 of <<RFC2782>>.
 `"service-name"`:: "Service Name" as defined in Section 5.1 of <<RFC6335>>.
 `"presentation format"`:: "Presentation Format" as defined in Section 1 of <<RFC9499>>.
 
@@ -1089,7 +1087,7 @@ The value MUST conform to the `dc-srv-service` syntax (see <<terminology>>).
 JSON key::: `"target"`
 Type::: `"String"`
 
-The target hostname for the SRV record as defined in Section 3.1 of <<RFC2782>>. +
+The target hostname for the SRV record as defined in <<RFC2782>>. +
 
 When used in a template definition, the value MUST conform to the `dc-pointsto-tmpl` syntax (see <<terminology>>), or be the single label `"."` to indicate that the service is not available. +
 
